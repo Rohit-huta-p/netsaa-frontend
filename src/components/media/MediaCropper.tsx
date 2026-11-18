@@ -43,12 +43,11 @@ const F = {
 
 const MAX_SCALE = 4;
 
-// Web: a native <Modal> renders into the page flow, so a tall / scrolled-down
-// background page can leave the pinned top bar (with "Use") above the fold. Pin
-// the whole surface to the visible viewport so there is no fold to scroll past.
-const WEB_LOCK = Platform.OS === 'web'
-  ? ({ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, height: '100dvh', maxHeight: '100dvh', overflow: 'hidden' } as any)
-  : undefined;
+// Center-bottom CTA geometry. Kept here so the crop-frame math reserves a
+// matching slice of bottom space — the frame shrinks to clear the button on
+// every screen, so "Use" can never be covered or pushed off.
+const CTA_MARGIN = 28; // gap from the CTA down to the safe area / screen edge
+const CTA_STACK = 104; // ratio hint + gap + CTA button height
 
 const SCRIM_TOP = ['rgba(9,9,11,0.66)', 'rgba(9,9,11,0.28)', 'transparent'] as const;
 const SCRIM_BOT = ['transparent', 'rgba(9,9,11,0.6)'] as const;
@@ -119,13 +118,23 @@ export default function MediaCropper({
   }, [visible]);
 
   // insets.top reads 0 inside a <Modal> on Android — floor it so the top bar
-  // (and "Use") always clears the status bar / notch. Web has no status bar.
+  // always clears the status bar / notch. Web has no status bar.
   const safeTop = Math.max(insets.top, Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) : 0);
+
+  // Web: pin the surface to the VISIBLE viewport. winH comes from the
+  // VisualViewport API (react-native-web), so it tracks browser chrome showing /
+  // hiding and the bottom CTA stays on-screen. (Numeric winH beats 100dvh, which
+  // older mobile browsers don't support.)
+  const webLock = Platform.OS === 'web'
+    ? ({ position: 'fixed', top: 0, left: 0, right: 0, height: winH, maxHeight: winH, overflow: 'hidden' } as any)
+    : undefined;
 
   const geo = useMemo(() => {
     const HEADER = 64;
-    const FOOTER = 128;
-    const topGap = insets.top + HEADER;
+    // Reserve the full center-bottom CTA stack (+ breathing room) so the frame
+    // shrinks to sit above it on any screen height.
+    const FOOTER = CTA_MARGIN + CTA_STACK + 24;
+    const topGap = safeTop + HEADER;
     const bottomGap = insets.bottom + FOOTER;
     const availW = Math.max(1, winW - 48);
     const availH = Math.max(1, winH - topGap - bottomGap);
@@ -142,7 +151,7 @@ export default function MediaCropper({
       frameLeft: cx - frameW / 2, frameTop: cy - frameH / 2,
       imgLeft: cx - baseW / 2, imgTop: cy - baseH / 2,
     };
-  }, [winW, winH, insets.top, insets.bottom, spec.aspect, srcW, srcH]);
+  }, [winW, winH, safeTop, insets.bottom, spec.aspect, srcW, srcH]);
 
   const ready = srcW > 0 && srcH > 0;
 
@@ -224,7 +233,7 @@ export default function MediaCropper({
 
   return (
     <Modal visible={visible} animationType="fade" transparent={false} statusBarTranslucent onRequestClose={onCancel}>
-      <GestureHandlerRootView style={[styles.root, WEB_LOCK]}>
+      <GestureHandlerRootView style={[styles.root, webLock]}>
         {ready && uri ? (
           <GestureDetector gesture={gesture}>
             <View style={StyleSheet.absoluteFill}>
@@ -253,30 +262,31 @@ export default function MediaCropper({
         )}
 
         <LinearGradient colors={SCRIM_TOP} style={[styles.scrimTop, { height: safeTop + 88 }]} pointerEvents="none" />
-        <LinearGradient colors={SCRIM_BOT} style={[styles.scrimBot, { height: insets.bottom + 108 }]} pointerEvents="none" />
+        <LinearGradient colors={SCRIM_BOT} style={[styles.scrimBot, { height: insets.bottom + CTA_MARGIN + CTA_STACK + 56 }]} pointerEvents="none" />
 
         <View style={[styles.header, { paddingTop: safeTop + 10 }]} pointerEvents="box-none">
           <Pressable onPress={onCancel} hitSlop={10} style={styles.hBtn} accessibilityRole="button" accessibilityLabel="Cancel">
             <Text style={styles.hCancel}>Cancel</Text>
           </Pressable>
           <Text style={styles.hTitle} numberOfLines={1}>{spec.title}</Text>
-          <Pressable
-            onPress={confirm}
-            hitSlop={10}
-            disabled={busy || !ready}
-            style={({ pressed }) => [styles.usePill, (busy || !ready) && styles.usePillOff, pressed && styles.usePillPressed]}
-            accessibilityRole="button"
-            accessibilityLabel="Use photo"
-          >
-            {busy ? <ActivityIndicator color="#1a0d05" size="small" /> : <Text style={styles.useLabel}>Use</Text>}
-          </Pressable>
+          <View style={styles.hBtn} />
         </View>
 
-        <View style={[styles.footer, { paddingBottom: insets.bottom + 18 }]} pointerEvents="box-none">
+        <View style={[styles.footer, { paddingBottom: insets.bottom + CTA_MARGIN }]} pointerEvents="box-none">
           <View style={styles.pill}>
             <Text style={styles.pillRatio}>{spec.ratioLabel}</Text>
             <Text style={styles.pillHint}>Drag to move · pinch to zoom</Text>
           </View>
+          <Pressable
+            onPress={confirm}
+            hitSlop={8}
+            disabled={busy || !ready}
+            style={({ pressed }) => [styles.useCta, (busy || !ready) && styles.useCtaOff, pressed && styles.useCtaPressed]}
+            accessibilityRole="button"
+            accessibilityLabel={spec.cta}
+          >
+            {busy ? <ActivityIndicator color="#160b04" size="small" /> : <Text style={styles.useCtaLabel}>{spec.cta}</Text>}
+          </Pressable>
         </View>
       </GestureHandlerRootView>
     </Modal>
@@ -319,17 +329,18 @@ const styles = StyleSheet.create({
   },
   hBtn: { minWidth: 56, minHeight: 32, alignItems: 'center', justifyContent: 'center' },
   hCancel: { fontFamily: F.body, fontSize: 15, color: C.t2 },
-  usePill: {
-    minWidth: 56, minHeight: 36, paddingHorizontal: 18, borderRadius: 999,
-    backgroundColor: C.orange, alignItems: 'center', justifyContent: 'center',
-  },
-  usePillOff: { opacity: 0.45 },
-  usePillPressed: { opacity: 0.82 },
-  useLabel: { fontFamily: F.bold, fontSize: 15, color: '#1a0d05' },
   hTitle: { flex: 1, textAlign: 'center', fontFamily: F.semibold, fontSize: 14, color: C.t1, marginHorizontal: 8 },
   scrimTop: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 4 },
   scrimBot: { position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 4 },
   footer: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 5, alignItems: 'center' },
+  useCta: {
+    marginTop: 14, minWidth: 200, paddingVertical: 15, paddingHorizontal: 44, borderRadius: 16,
+    backgroundColor: C.orange, alignItems: 'center', justifyContent: 'center',
+    shadowColor: C.orange, shadowOpacity: 0.5, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 6,
+  },
+  useCtaOff: { opacity: 0.45 },
+  useCtaPressed: { opacity: 0.85 },
+  useCtaLabel: { fontFamily: F.bold, fontSize: 16, color: '#160b04', letterSpacing: 0.2 },
   pill: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
     backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 999,

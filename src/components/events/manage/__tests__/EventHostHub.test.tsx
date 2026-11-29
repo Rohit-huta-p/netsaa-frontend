@@ -110,10 +110,10 @@ describe('EventHostHub', () => {
     expect(getByText("No one’s registered yet")).toBeTruthy();
   });
 
-  it('switching to Discussion mounts the thread (host wiring) and drops the sticky', () => {
-    const { getByText, queryByText } = render(<EventHostHub eventId="e1" />);
-    // Registrations is default → the announce sticky is shown.
-    expect(getByText('Send an update to your room')).toBeTruthy();
+  it('switching to Discussion mounts the thread with host-direct wiring', () => {
+    const { getByText } = render(<EventHostHub eventId="e1" />);
+    // Registrations is the default pane.
+    expect(getByText('Registrations')).toBeTruthy();
 
     fireEvent.press(getByText('Discussion'));
 
@@ -126,12 +126,9 @@ describe('EventHostHub', () => {
     expect(discussionProps.ownerId).toBe('org1');
     expect(typeof discussionProps.onMessagesChange).toBe('function');
 
-    // Discussion has its own composer → the announce sticky is hidden.
-    expect(queryByText('Send an update to your room')).toBeNull();
-
-    // back to Registrations → sticky returns
+    // tab switch back to Registrations still works
     fireEvent.press(getByText('Registrations'));
-    expect(getByText('Send an update to your room')).toBeTruthy();
+    expect(getByText('Registrations')).toBeTruthy();
   });
 
   it('renders the draft state without the tabs', () => {

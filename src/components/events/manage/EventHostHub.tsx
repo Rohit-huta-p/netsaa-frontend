@@ -131,7 +131,7 @@ export default function EventHostHub({ eventId }: { eventId: string }) {
   const event = data.event;
   const {
     counts, seatsTotal, seatsTaken, seatsOpen, isPaid, priceRupees, earnedNet,
-    payoutStatus, payout, dayOf, statusPill, gated, sticky, isDraft, isEmpty,
+    payoutStatus, payout, dayOf, statusPill, gated, isDraft, isEmpty,
     canCancel, walkupsAllowed, goingRows, checkedInRows, waitlistRows, requestRows, approvedRows,
   } = data;
 
@@ -357,11 +357,9 @@ export default function EventHostHub({ eventId }: { eventId: string }) {
     return `Confirmed · ${counts.going}`;
   })();
 
-  const stickyHeight = sticky.kind === 'none' || topTab !== 'registrations' ? 0 : 92;
-
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: stickyHeight + insets.bottom + 24 }}>
+      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
         {Hero}
         {Grab}
 
@@ -577,32 +575,6 @@ export default function EventHostHub({ eventId }: { eventId: string }) {
           </TouchableOpacity>
         ) : null}
       </ScrollView>
-
-      {/* sticky — Registrations tab only (Discussion has its own composer) */}
-      {sticky.kind !== 'none' && topTab === 'registrations' ? (
-        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: HORIZ, paddingTop: 14, paddingBottom: insets.bottom + 16, backgroundColor: C.bg }}>
-          <TouchableOpacity
-            onPress={() => {
-              if (sticky.kind === 'announce') setAnnounceOpen(true);
-              else if (sticky.kind === 'promote') { setStage('waitlist'); if (waitlistRows[0]) onPromote(waitlistRows[0]); }
-            }}
-            disabled={sticky.kind === 'promote' && promoting}
-            accessibilityRole="button"
-            accessibilityLabel={sticky.label}
-            style={{
-              height: 52, borderRadius: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-              backgroundColor: sticky.kind === 'promote' ? C.cream : C.orangeSoft,
-              borderWidth: sticky.kind === 'promote' ? 0 : 1, borderColor: C.orangeLine,
-              opacity: sticky.kind === 'promote' && promoting ? 0.6 : 1,
-            }}
-          >
-            {sticky.kind === 'promote'
-              ? <Check size={16} color={C.ink} strokeWidth={2.2} />
-              : <Megaphone size={16} color={C.orange} strokeWidth={1.9} />}
-            <Text style={{ fontFamily: F.bold, fontSize: 14.5, color: sticky.kind === 'promote' ? C.ink : C.orange }}>{sticky.label}</Text>
-          </TouchableOpacity>
-        </View>
-      ) : null}
 
       {/* sheets / modals */}
       <AnnouncementComposer visible={announceOpen} eventId={event._id} onClose={() => setAnnounceOpen(false)} onSent={() => setAnnounceOpen(false)} />
@@ -944,7 +916,7 @@ function TabSwitcher({ tab, onSelect, registrations, discussion }: {
   return (
     <View style={{ marginHorizontal: HORIZ, marginTop: 22 }}>
       <Text style={{ fontFamily: F.monoBold, fontSize: 9.5, letterSpacing: 1.9, textTransform: 'uppercase', color: C.t3, marginBottom: 10, marginLeft: 2 }}>The room & the house</Text>
-      <View style={{ flexDirection: 'row', gap: 6, padding: 5, backgroundColor: C.card, borderWidth: 1, borderColor: C.hairSoft, borderRadius: 15 }}>
+      <View style={{ flexDirection: 'row', gap: 6, padding: 0, backgroundColor: C.card, borderWidth: 1, borderColor: C.hairSoft, borderRadius: 15 }}>
         <TabBtn on={tab === 'registrations'} Icon={Users} label="Registrations" count={registrations} onPress={() => onSelect('registrations')} />
         <TabBtn on={tab === 'discussion'} Icon={MessageSquare} label="Discussion" count={discussion} onPress={() => onSelect('discussion')} />
       </View>

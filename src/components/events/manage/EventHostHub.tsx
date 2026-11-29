@@ -21,7 +21,7 @@
  *   • Cancel + refund (per attendee) — cancels, voids ticket(s), frees the seat and
  *     initiates a refund for paid regs. The per-reg payment/ticket read stays B3.
  */
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, Pressable, ActivityIndicator,
   Alert, Modal, StyleSheet, useWindowDimensions,
@@ -32,7 +32,7 @@ import { Image as ExpoImage } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   Megaphone, QrCode, Plus, ChevronRight,
-  Calendar, MapPin, Ticket, Clock, Share2, Pencil, Users, Lock, Check, X,
+  Calendar, MapPin, Ticket, Clock, Share2, Pencil, Users, Lock, Check, X, MessageSquare,
 } from 'lucide-react-native';
 
 import { useEventHubData, type EventHubStage } from '@/hooks/useEventHubData';
@@ -52,6 +52,7 @@ import AnnouncementComposer from './AnnouncementComposer';
 import OrganizerCancellationModal, { type OrganizerCancelResult } from './OrganizerCancellationModal';
 import WalkupAddSheet from './WalkupAddSheet';
 import EventPreviewModal from '@/components/events/detail/EventPreviewModal';
+import DiscussionTab from '@/components/common/DiscussionTab';
 import { ContactActionSheet } from '@/features/team/ContactActionSheet';
 import { C, F } from './hubTokens';
 import { pendingSummary } from './requestFormat';
@@ -79,6 +80,16 @@ export default function EventHostHub({ eventId }: { eventId: string }) {
   // Stage selection — follows the phase-aware default until the host taps a tab.
   const [stage, setStage] = useState<EventHubStage | null>(null);
   const activeStage: EventHubStage = stage ?? data.defaultStage;
+
+  // Top-level tab: 'registrations' (the attendee spine + list) vs 'discussion'
+  // (the event thread). Mirrors HirerGigHub's Applicants/Discussion switcher.
+  const [topTab, setTopTab] = useState<'registrations' | 'discussion'>('registrations');
+  // Live Discussion count for the tab chip — fed by DiscussionTab (fetch + socket),
+  // so the chip doesn't go stale when the host posts. Falls back to event.discussionCount.
+  const [discussionLive, setDiscussionLive] = useState<number | null>(null);
+  const onDiscussionMessages = useCallback((msgs: { isDeleted?: boolean }[], loading: boolean) => {
+    if (!loading) setDiscussionLive(msgs.filter((m) => !m?.isDeleted).length);
+  }, []);
 
   // Sheets / modals
   const [announceOpen, setAnnounceOpen] = useState(false);
@@ -346,11 +357,11 @@ export default function EventHostHub({ eventId }: { eventId: string }) {
     return `Confirmed · ${counts.going}`;
   })();
 
-  const stickyHeight = sticky.kind === 'none' ? 0 : 92;
+  const stickyHeight = sticky.kind === 'none' || topTab !== 'registrations' ? 0 : 92;
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: stickyHeight + insets.bottom + 24 }}>
+      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: stickyHeight + insets.bottom + 24 }}>
         {Hero}
         {Grab}
 
@@ -383,6 +394,17 @@ export default function EventHostHub({ eventId }: { eventId: string }) {
           </>
         ) : null}
 
+        {/* The room & the house — Registrations | Discussion (mockup .tabwrap) */}
+        <TabSwitcher
+          tab={topTab}
+          onSelect={setTopTab}
+          registrations={confirmedCount}
+          discussion={discussionLive ?? event.discussionCount ?? 0}
+        />
+
+        {/* Registrations pane — kept mounted (display-toggled) so the stage's
+            local state survives a tab switch, matching HirerGigHub. */}
+        <View style={{ display: topTab === 'registrations' ? 'flex' : 'none' }}>
         {/* spine */}
         <View style={{ flexDirection: 'row', gap: 7, paddingHorizontal: HORIZ, paddingTop: 14 }}>
           {spineStages.map((s) => {
@@ -524,6 +546,23 @@ export default function EventHostHub({ eventId }: { eventId: string }) {
             </TouchableOpacity>
           </>
         )}
+        </View>
+
+        {/* Discussion pane — a single event thread. The host has no EventRegistration,
+            so we render DiscussionTab directly (the routes are protect-only), not the
+            registration-gated DiscussionTabs wrapper. Two channels (public + attendees)
+            = backend follow-up. Kept mounted (display-toggled) so its socket + the live
+            count survive a tab switch. */}
+        <View style={{ display: topTab === 'discussion' ? 'flex' : 'none', paddingHorizontal: HORIZ, paddingTop: 10 }}>
+          <DiscussionTab
+            id={event._id}
+            type="event"
+            inline
+            variant="glass"
+            ownerId={typeof event.organizerId === 'object' ? event.organizerId?._id : event.organizerId}
+            onMessagesChange={onDiscussionMessages}
+          />
+        </View>
 
         {/* quiet cancel foot */}
         {canCancel ? (
@@ -539,8 +578,8 @@ export default function EventHostHub({ eventId }: { eventId: string }) {
         ) : null}
       </ScrollView>
 
-      {/* sticky */}
-      {sticky.kind !== 'none' ? (
+      {/* sticky — Registrations tab only (Discussion has its own composer) */}
+      {sticky.kind !== 'none' && topTab === 'registrations' ? (
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: HORIZ, paddingTop: 14, paddingBottom: insets.bottom + 16, backgroundColor: C.bg }}>
           <TouchableOpacity
             onPress={() => {
@@ -892,6 +931,45 @@ function DoorCtas({ live, walkupEnabled, onScanner, onWalkup }: {
         <Text style={{ fontFamily: F.bold, fontSize: 11.5, color: walkOn ? C.orange : C.t3 }} numberOfLines={1}>Add a walk-up</Text>
       </WalkW>
     </View>
+  );
+}
+
+/** "The room & the house" — the Registrations | Discussion switcher (mockup `.tabwrap`). */
+function TabSwitcher({ tab, onSelect, registrations, discussion }: {
+  tab: 'registrations' | 'discussion';
+  onSelect: (t: 'registrations' | 'discussion') => void;
+  registrations: number;
+  discussion: number;
+}) {
+  return (
+    <View style={{ marginHorizontal: HORIZ, marginTop: 22 }}>
+      <Text style={{ fontFamily: F.monoBold, fontSize: 9.5, letterSpacing: 1.9, textTransform: 'uppercase', color: C.t3, marginBottom: 10, marginLeft: 2 }}>The room & the house</Text>
+      <View style={{ flexDirection: 'row', gap: 6, padding: 5, backgroundColor: C.card, borderWidth: 1, borderColor: C.hairSoft, borderRadius: 15 }}>
+        <TabBtn on={tab === 'registrations'} Icon={Users} label="Registrations" count={registrations} onPress={() => onSelect('registrations')} />
+        <TabBtn on={tab === 'discussion'} Icon={MessageSquare} label="Discussion" count={discussion} onPress={() => onSelect('discussion')} />
+      </View>
+    </View>
+  );
+}
+
+function TabBtn({ on, Icon, label, count, onPress }: {
+  on: boolean; Icon: any; label: string; count: number; onPress: () => void;
+}) {
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: on }}
+      accessibilityLabel={`${label} tab`}
+      activeOpacity={0.8}
+      style={{ flex: 1, height: 44, borderRadius: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, backgroundColor: on ? C.orangeSoft : 'transparent', borderWidth: 1, borderColor: on ? C.orangeLine : 'transparent' }}
+    >
+      <Icon size={15} color={on ? C.orange : C.t2} strokeWidth={1.9} />
+      <Text style={{ fontFamily: F.semibold, fontSize: 14, color: on ? C.orange : C.t2 }}>{label}</Text>
+      {count > 0 ? (
+        <Text style={{ fontFamily: F.mono, fontSize: 9.5, color: on ? C.orange : C.t3, backgroundColor: on ? 'rgba(255,107,53,0.14)' : C.chip, borderRadius: 999, paddingHorizontal: 6, paddingVertical: 1, overflow: 'hidden' }}>{count}</Text>
+      ) : null}
+    </TouchableOpacity>
   );
 }
 

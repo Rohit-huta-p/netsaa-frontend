@@ -24,24 +24,27 @@
 import React, { useState } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, Pressable, ActivityIndicator,
-  Alert, Modal, useWindowDimensions,
+  Alert, Modal, StyleSheet, useWindowDimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Image as ExpoImage } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import {
-  ChevronLeft, MoreHorizontal, Eye, Megaphone, QrCode, Plus, ChevronRight,
+  Megaphone, QrCode, Plus, ChevronRight,
   Calendar, MapPin, Ticket, Clock, Share2, Pencil, Users, Lock, Check, X,
 } from 'lucide-react-native';
 
 import { useEventHubData, type EventHubStage } from '@/hooks/useEventHubData';
 import { usePublishEvent, useUpdateEvent, useDeleteEvent } from '@/hooks/useEvents';
 import { useEventAttendeeActions } from '@/hooks/useEventAttendeeActions';
-import type { EventRosterRow } from '@/services/eventService';
+import type { EventDoc, EventRosterRow } from '@/services/eventService';
 import { dateRange, timeLine, lowestPrice } from '@/lib/eventDetailV3';
 import { formatRupees } from '@/lib/eventPricing';
 import { shareEvent } from '@/lib/eventShare';
 
 import AttendeeRow from './AttendeeRow';
+import EventPosterHero from './EventPosterHero';
 import AttendeeDetailSheet from './AttendeeDetailSheet';
 import EventActionsSheet from './EventActionsSheet';
 import RequestCard from './RequestCard';
@@ -125,15 +128,21 @@ export default function EventHostHub({ eventId }: { eventId: string }) {
   const checkedInSeats = checkedInRows.reduce((n, r) => n + (r.seats ?? 1), 0);
   const door = event.registration?.door;
 
-  // ---- meta line: "Fri 14 – Sun 20 Mar · Venue, City · ₹4,500" (pay-as-fact) ----
+  // ---- hero meta + price (pay-as-fact): "Mar 14 — 20 · Venue"  ·  "₹4,500 tkt" ----
   const price = lowestPrice(event);
-  const priceLabel = door === 'apply'
-    ? 'Apply to attend'
+  const heroPriceMain = door === 'apply'
+    ? 'Apply'
     : !isPaid || price.amount === 0
       ? 'Free'
-      : `${formatRupees(price.amount)}${price.multiple ? ' onwards' : ''}`;
+      : formatRupees(price.amount);
+  const heroPriceUnit = isPaid && door !== 'apply' && price.amount > 0 ? 'tkt' : '';
   const venueLine = [event.location?.venueName, event.location?.city].filter(Boolean).join(', ');
-  const metaLine = [dateRange(event.startsAt, event.endsAt), venueLine, priceLabel].filter(Boolean).join('  ·  ');
+  const heroVenue = event.location?.kind === 'online'
+    ? (event.location?.onlinePlatform ?? 'Online')
+    : (event.location?.venueName ?? event.location?.city ?? '');
+  const heroMeta = [dateRange(event.startsAt, event.endsAt), heroVenue].filter(Boolean).join('  ·  ');
+  const heroPct = seatsTotal > 0 ? Math.round((seatsTaken / seatsTotal) * 100) : 0;
+  const showBackstage = !isEmpty || dayOf;
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/' as any));
   const goPayouts = () => router.push('/settings/payouts' as any);
@@ -175,74 +184,33 @@ export default function EventHostHub({ eventId }: { eventId: string }) {
     Alert.alert('Event cancelled', 'Attendees will be notified and refunds are being processed.');
   };
 
-  // ------------------------------------------------------------------ pills
-  const Pill = (
-    <View
-      style={{
-        flexDirection: 'row', alignItems: 'center', gap: 5,
-        paddingVertical: 4, paddingHorizontal: 9, borderRadius: 999,
-        backgroundColor: `${statusPill.color}1F`, borderWidth: 1, borderColor: `${statusPill.color}55`,
-      }}
-    >
-      <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: statusPill.color }} />
-      <Text style={{ fontFamily: F.monoBold, fontSize: 8.5, letterSpacing: 1, color: statusPill.color, textTransform: 'uppercase' }}>
-        {statusPill.label}
-      </Text>
-    </View>
+  // ------------------------------------------------------------------ hero
+  // Living-poster hero (cover band + overlaid glass nav + serif title/tagline/
+  // meta/price + capacity fill) — mockup frame 01. The gear opens the Event
+  // actions sheet (mockup frame 12), so no access is lost vs. the old ⋯.
+  const Hero = (
+    <EventPosterHero
+      event={event}
+      statusPill={statusPill}
+      status={event.status}
+      dayOf={dayOf}
+      daysLeft={data.daysLeft}
+      isPaid={isPaid}
+      priceMain={heroPriceMain}
+      priceUnit={heroPriceUnit}
+      heroMeta={heroMeta}
+      pct={heroPct}
+      draft={isDraft}
+      showBack={showMobileHeader}
+      onBack={back}
+      onPreview={() => setPreviewOpen(true)}
+      onShare={onShare}
+      onActions={() => setActionsOpen(true)}
+    />
   );
 
-  const Header = (
-    <>
-      {showMobileHeader ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 4 }}>
-          <TouchableOpacity
-            onPress={back}
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-            hitSlop={10}
-            style={{ width: 38, height: 38, borderRadius: 11, borderWidth: 1, borderColor: C.hairline, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <ChevronLeft size={20} color={C.t2} />
-          </TouchableOpacity>
-          <Text numberOfLines={1} style={{ flex: 1, fontFamily: F.bold, fontSize: 18, color: C.cream, letterSpacing: -0.3 }}>{event.title}</Text>
-          {Pill}
-          <TouchableOpacity
-            onPress={() => setActionsOpen(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Event actions"
-            hitSlop={8}
-            style={{ width: 32, height: 32, borderRadius: 9, borderWidth: 1, borderColor: C.hairline, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <MoreHorizontal size={18} color={C.t2} />
-          </TouchableOpacity>
-        </View>
-      ) : (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: HORIZ, paddingTop: 16, paddingBottom: 4 }}>
-          <Text numberOfLines={1} style={{ flex: 1, fontFamily: F.bold, fontSize: 20, color: C.cream, letterSpacing: -0.3 }}>{event.title}</Text>
-          {Pill}
-          <TouchableOpacity
-            onPress={() => setActionsOpen(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Event actions"
-            hitSlop={8}
-            style={{ width: 32, height: 32, borderRadius: 9, borderWidth: 1, borderColor: C.hairline, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <MoreHorizontal size={18} color={C.t2} />
-          </TouchableOpacity>
-        </View>
-      )}
-      <Text numberOfLines={1} style={{ fontFamily: F.body, fontSize: 12, color: C.t3, paddingHorizontal: HORIZ, paddingTop: 4 }}>{metaLine}</Text>
-      <TouchableOpacity
-        onPress={() => setPreviewOpen(true)}
-        accessibilityRole="button"
-        accessibilityLabel="Preview how viewers see it"
-        hitSlop={6}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: HORIZ, paddingTop: 10 }}
-      >
-        <Text style={{ fontFamily: F.semibold, fontSize: 12.5, color: C.orange }}>Preview how viewers see it</Text>
-        <Eye size={13} color={C.orange} strokeWidth={2} />
-      </TouchableOpacity>
-    </>
+  const Grab = (
+    <View style={{ width: 36, height: 4, borderRadius: 99, backgroundColor: C.t3, alignSelf: 'center', marginTop: 10, marginBottom: 2 }} />
   );
 
   // ------------------------------------------------------------------ draft
@@ -250,7 +218,8 @@ export default function EventHostHub({ eventId }: { eventId: string }) {
     return (
       <View style={{ flex: 1, backgroundColor: C.bg }}>
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-          {Header}
+          {Hero}
+          {Grab}
           <View style={{ alignItems: 'center', paddingHorizontal: 34, paddingTop: 44, paddingBottom: 8 }}>
             <View style={{ width: 72, height: 72, borderRadius: 36, borderWidth: 1, borderColor: C.hairline, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center', marginBottom: 22 }}>
               <Pencil size={28} color={C.t2} strokeWidth={1.6} />
@@ -382,32 +351,36 @@ export default function EventHostHub({ eventId }: { eventId: string }) {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: stickyHeight + insets.bottom + 24 }}>
-        {Header}
+        {Hero}
+        {Grab}
 
-        {/* day-of door CTAs lead the body */}
-        {dayOf ? (
-          <View style={{ paddingHorizontal: HORIZ, paddingTop: 14 }}>
-            <TouchableOpacity
-              onPress={goScanner}
-              accessibilityRole="button"
-              accessibilityLabel="Open check-in scanner"
-              style={{ height: 50, borderRadius: 13, backgroundColor: C.cream, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
-            >
-              <QrCode size={17} color={C.ink} strokeWidth={1.9} />
-              <Text style={{ fontFamily: F.bold, fontSize: 14, color: C.ink }}>Open check-in scanner</Text>
-            </TouchableOpacity>
-            {walkupsAllowed && seatsOpen > 0 ? (
-              <TouchableOpacity
-                onPress={() => setWalkupOpen(true)}
-                accessibilityRole="button"
-                accessibilityLabel="Add a walk-up"
-                style={{ height: 44, borderRadius: 12, borderWidth: 1, borderColor: C.orangeLine, backgroundColor: C.orangeSoft, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, marginTop: 9 }}
-              >
-                <Plus size={15} color={C.orange} strokeWidth={2.2} />
-                <Text style={{ fontFamily: F.bold, fontSize: 12.5, color: C.orange }}>Add a walk-up</Text>
-              </TouchableOpacity>
-            ) : null}
-          </View>
+        {/* room · payout · mirror — always shown, both empty and filled (mockup frames 01 + 09) */}
+        {isEmpty ? (
+          <Text style={{ fontFamily: F.monoBold, fontSize: 9.5, letterSpacing: 1.9, textTransform: 'uppercase', color: C.t3, textAlign: 'center', paddingTop: 20, paddingBottom: 2 }}>The room · open</Text>
+        ) : null}
+        <RoomCard seatsTaken={seatsTaken} seatsTotal={seatsTotal} seatsOpen={seatsOpen} isPaid={isPaid} earnedNet={earnedNet} />
+        <PayoutLine status={payoutStatus} payout={payout} onSetup={goPayouts} />
+        <MirrorCard event={event} onEdit={goEdit} onPreview={() => setPreviewOpen(true)} />
+
+        {/* Backstage — announcement + door controls (hidden on a pre-day empty room, per mockup frame 09) */}
+        {showBackstage ? (
+          <>
+            <SectionLabel>Backstage</SectionLabel>
+            <ToolRow
+              iconBg="rgba(139,92,246,0.16)"
+              icon={<Megaphone size={16} color={C.purple} strokeWidth={1.9} />}
+              title="Send announcement"
+              sub="push · email · SMS"
+              onPress={() => setAnnounceOpen(true)}
+              first
+            />
+            <DoorCtas
+              live={dayOf}
+              walkupEnabled={walkupsAllowed && seatsOpen > 0}
+              onScanner={goScanner}
+              onWalkup={() => setWalkupOpen(true)}
+            />
+          </>
         ) : null}
 
         {/* spine */}
@@ -535,43 +508,6 @@ export default function EventHostHub({ eventId }: { eventId: string }) {
                 <GoingBody rows={goingRows} onOpen={openDetail} onSeeAll={() => openSeeAll('confirmed')} />
               )}
             </View>
-
-            {/* Backstage */}
-            <SectionLabel>Backstage</SectionLabel>
-            <ToolRow
-              iconBg="rgba(139,92,246,0.16)"
-              icon={<Megaphone size={16} color={C.purple} strokeWidth={1.9} />}
-              title="Send announcement"
-              sub="push · email · SMS"
-              onPress={() => setAnnounceOpen(true)}
-              first
-            />
-            {dayOf ? null : (
-              <ToolRow
-                iconBg="rgba(34,197,94,0.14)"
-                icon={<QrCode size={15} color={C.mint} strokeWidth={1.9} />}
-                title="Check-in scanner"
-                titleColor={C.t2}
-                sub="unlocks on the day"
-                trailing={(
-                  <View style={{ borderWidth: 1, borderColor: C.hairline, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2 }}>
-                    <Text style={{ fontFamily: F.mono, fontSize: 8, letterSpacing: 0.8, textTransform: 'uppercase', color: C.t3 }}>
-                      {dateRange(event.startsAt).replace(/^[A-Za-z]{3}\s/, '')}
-                    </Text>
-                  </View>
-                )}
-                lock
-              />
-            )}
-
-            {/* The money (pay-as-fact: host net only) */}
-            <SectionLabel>The money</SectionLabel>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', gap: 22, paddingHorizontal: HORIZ }}>
-              <MoneyStat n={isPaid ? formatRupees(earnedNet) : 'Free'} k="Earned" />
-              <MoneyStat n={String(seatsTotal)} k="Seats" />
-              <MoneyStat n={String(seatsOpen)} k="Open" />
-            </View>
-            <PayoutLine status={payoutStatus} payout={payout} onSetup={goPayouts} />
 
             {/* Essentials */}
             <SectionLabel>Essentials</SectionLabel>
@@ -853,11 +789,108 @@ function ToolRow({
   );
 }
 
-function MoneyStat({ n, k }: { n: string; k: string }) {
+/** The room — Seats (taken/total) · Open · Earned, a bordered tile under the hero (mockup `.room`). */
+function RoomCard({ seatsTaken, seatsTotal, seatsOpen, isPaid, earnedNet }: {
+  seatsTaken: number; seatsTotal: number; seatsOpen: number; isPaid: boolean; earnedNet: number;
+}) {
   return (
-    <View style={{ alignItems: 'center' }}>
-      <Text style={{ fontFamily: F.serif, fontSize: 22, color: C.cream, lineHeight: 24 }} numberOfLines={1} adjustsFontSizeToFit>{n}</Text>
-      <Text style={{ fontFamily: F.mono, fontSize: 8, letterSpacing: 1, textTransform: 'uppercase', color: C.t3, marginTop: 5 }}>{k}</Text>
+    <View style={{ flexDirection: 'row', marginHorizontal: HORIZ, marginTop: 14, borderWidth: 1, borderColor: C.hairSoft, borderRadius: 16, backgroundColor: C.card, overflow: 'hidden' }}>
+      <RStat n={<>{seatsTaken}<Text style={{ color: C.t3, fontSize: 13 }}>/{seatsTotal}</Text></>} k="Seats" first />
+      <RStat n={String(seatsOpen)} k="Open" />
+      <RStat n={isPaid ? formatRupees(earnedNet) : 'Free'} k="Earned" />
+    </View>
+  );
+}
+
+function RStat({ n, k, first }: { n: React.ReactNode; k: string; first?: boolean }) {
+  return (
+    <View style={{ flex: 1, alignItems: 'center', paddingVertical: 14, paddingHorizontal: 6, borderLeftWidth: first ? 0 : 1, borderLeftColor: C.hairSoft }}>
+      <Text style={{ fontFamily: F.serif, fontSize: 23, color: C.cream, lineHeight: 24 }} numberOfLines={1} adjustsFontSizeToFit>{n}</Text>
+      <Text style={{ fontFamily: F.mono, fontSize: 8, letterSpacing: 1, textTransform: 'uppercase', color: C.t3, marginTop: 7 }}>{k}</Text>
+    </View>
+  );
+}
+
+/** "How viewers see it" — an honest mirror of the public listing (mockup `.mirror`). Fields are real-only. */
+function MirrorCard({ event, onEdit, onPreview }: { event: EventDoc; onEdit: () => void; onPreview: () => void }) {
+  const media = [...(event.media ?? [])].sort((a, b) => a.sortOrder - b.sortOrder);
+  const shown = media.filter((m) => m.url && m.url !== 'netsa-fallback');
+  const cover = shown[0];
+  const coverUri = cover ? (cover.kind === 'video' ? cover.thumbnailUrl ?? cover.url : cover.url) : undefined;
+  const isPaid = event.registrationMode === 'paid_ticket';
+  const amount = event.pricing?.amount ?? 0;
+  const snippet = event.about?.trim();
+  const facts = [
+    event.agenda?.length ? `${event.agenda.length}-DAY AGENDA` : null,
+    isPaid ? `PAID ${formatRupees(amount)}` : 'FREE',
+    ...(event.topicTags ?? []).slice(0, 2).map((t) => t.toUpperCase()),
+  ].filter(Boolean).join(' · ');
+
+  return (
+    <>
+      <SectionLabel>How viewers see it</SectionLabel>
+      <View style={{ marginHorizontal: HORIZ, backgroundColor: C.card, borderWidth: 1, borderColor: C.hairSoft, borderRadius: 16, overflow: 'hidden' }}>
+        <View style={{ flexDirection: 'row', gap: 12, padding: 13 }}>
+          <View style={{ width: 66, height: 66, borderRadius: 12, overflow: 'hidden', backgroundColor: '#0c0910', flexShrink: 0 }}>
+            {coverUri ? (
+              <ExpoImage source={{ uri: coverUri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+            ) : (
+              <LinearGradient colors={['rgba(255,107,53,0.75)', '#1b1420', '#0c0910']} start={{ x: 0.6, y: 0.2 }} end={{ x: 0.1, y: 1 }} style={StyleSheet.absoluteFill} />
+            )}
+            {shown.length > 0 ? (
+              <Text style={{ position: 'absolute', right: 5, bottom: 5, fontFamily: F.mono, fontSize: 8, color: '#fff', backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 5, paddingHorizontal: 5, paddingVertical: 1, overflow: 'hidden' }}>{shown.length}</Text>
+            ) : null}
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ fontFamily: F.serif, fontSize: 16, lineHeight: 18, color: C.cream }} numberOfLines={1}>{event.title}</Text>
+            {snippet ? <Text style={{ fontFamily: F.body, fontSize: 11.5, lineHeight: 17, color: C.t2, marginTop: 4 }} numberOfLines={2}>{snippet}</Text> : null}
+            {facts ? <Text style={{ fontFamily: F.mono, fontSize: 9, letterSpacing: 0.3, color: C.t3, marginTop: 7 }}>{facts}</Text> : null}
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: C.hairSoft }}>
+          <TouchableOpacity onPress={onEdit} accessibilityRole="button" accessibilityLabel="Edit listing" activeOpacity={0.7} style={{ flex: 1, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRightWidth: 1, borderRightColor: C.hairSoft }}>
+            <Pencil size={13} color={C.t1} strokeWidth={1.9} />
+            <Text style={{ fontFamily: F.semibold, fontSize: 12.5, color: C.t1 }}>Edit listing</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={onPreview} accessibilityRole="button" accessibilityLabel="Open full preview" activeOpacity={0.7} style={{ flex: 1, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+            <Text style={{ fontFamily: F.semibold, fontSize: 12.5, color: C.orange }}>Open full preview →</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </>
+  );
+}
+
+/**
+ * The two door controls (mockup `.doorctas`). Pre-day they're shown DISABLED, exactly
+ * as the mockup draws them; on event day (`live`) they become the working scanner +
+ * walk-up — the mockup only depicts the pre-day state, so day-of keeps them functional.
+ */
+function DoorCtas({ live, walkupEnabled, onScanner, onWalkup }: {
+  live: boolean; walkupEnabled: boolean; onScanner: () => void; onWalkup: () => void;
+}) {
+  const scanOn = live;
+  const walkOn = live && walkupEnabled;
+  const ScanW: any = scanOn ? TouchableOpacity : View;
+  const WalkW: any = walkOn ? TouchableOpacity : View;
+  return (
+    <View style={{ flexDirection: 'row', gap: 9, paddingHorizontal: HORIZ, paddingTop: 12 }}>
+      <ScanW
+        onPress={scanOn ? onScanner : undefined}
+        {...(scanOn ? { accessibilityRole: 'button', accessibilityLabel: 'Open check-in scanner', activeOpacity: 0.85 } : {})}
+        style={{ flex: 1, minWidth: 0, height: 46, borderRadius: 12, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: scanOn ? C.cream : C.card, borderColor: scanOn ? C.cream : C.hairSoft, opacity: scanOn ? 1 : 0.6 }}
+      >
+        <QrCode size={15} color={scanOn ? C.ink : C.t3} strokeWidth={1.9} />
+        <Text style={{ fontFamily: F.bold, fontSize: 11.5, color: scanOn ? C.ink : C.t3 }} numberOfLines={1}>Open check-in scanner</Text>
+      </ScanW>
+      <WalkW
+        onPress={walkOn ? onWalkup : undefined}
+        {...(walkOn ? { accessibilityRole: 'button', accessibilityLabel: 'Add a walk-up', activeOpacity: 0.85 } : {})}
+        style={{ flex: 1, minWidth: 0, height: 46, borderRadius: 12, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: walkOn ? C.orangeSoft : C.card, borderColor: walkOn ? C.orangeLine : C.hairSoft, opacity: walkOn ? 1 : 0.6 }}
+      >
+        <Plus size={15} color={walkOn ? C.orange : C.t3} strokeWidth={2.2} />
+        <Text style={{ fontFamily: F.bold, fontSize: 11.5, color: walkOn ? C.orange : C.t3 }} numberOfLines={1}>Add a walk-up</Text>
+      </WalkW>
     </View>
   );
 }

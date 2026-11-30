@@ -127,6 +127,7 @@ export default function EventHeroV3({ event, onBack, onShare, onSave, saved = fa
             onChangeText={edit.setTitle}
             textStyle={styles.title}
             placeholder="Event title"
+            multiline
             onHero
             accessibilityLabel="title"
           />

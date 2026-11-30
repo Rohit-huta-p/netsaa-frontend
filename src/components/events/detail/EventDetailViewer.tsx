@@ -11,7 +11,7 @@
  * and the register CTA is inert — the organizer can't register for their own
  * event. Everything else is byte-identical to what an artist sees.
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View, ScrollView, Text, Pressable } from 'react-native';
 import { Check, RefreshCw } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
@@ -29,7 +29,7 @@ import { usePublicRoster } from '@/hooks/usePublicRoster';
 import MediaViewer, { type MediaViewerItem } from '@/components/profile/MediaViewer';
 import { muxPoster } from '@/components/media/NetsaVideoPlayer';
 import type { EventEditController, HostEditController, SaveState } from './edit/useEventEdit';
-import HostOnlyZone from './edit/HostOnlyZone';
+import HostOnlyZone, { type HostOnlyZoneHandle } from './edit/HostOnlyZone';
 
 const CANVAS = '#121216'; // A·Minimal C.canvas
 
@@ -56,6 +56,16 @@ export default function EventDetailViewer({
 }: Props) {
   const editing = !!edit;
   const router = useRouter();
+
+  const scrollRef = useRef<ScrollView>(null);
+  const hostZoneY = useRef(0);
+  const hostZoneRef = useRef<HostOnlyZoneHandle>(null);
+  // The facts (When/Where/Spots) are read-only here; their common pencil scrolls to the
+  // "Only you see this" zone and opens its Date & location sheet (capacity lives there too).
+  const editFacts = () => {
+    scrollRef.current?.scrollTo({ y: Math.max(0, hostZoneY.current - 12), animated: true });
+    hostZoneRef.current?.openSheet('whenwhere');
+  };
 
   const organizerObj = typeof event.organizerId === 'object' ? event.organizerId : undefined;
   const organizerId =
@@ -109,6 +119,7 @@ export default function EventDetailViewer({
   return (
     <View style={{ flex: 1, backgroundColor: CANVAS }}>
       <ScrollView
+        ref={scrollRef}
         contentInsetAdjustmentBehavior="never"
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps={editing ? 'handled' : undefined}
@@ -133,10 +144,15 @@ export default function EventDetailViewer({
           media={galleryItems}
           onOpenMedia={setMediaIndex}
           edit={edit}
+          onEditFacts={editing ? editFacts : undefined}
         />
 
         {/* Host-only zone — the rest of the event form, edit mode only. */}
-        {editing && host ? <HostOnlyZone host={host} event={event} /> : null}
+        {editing && host ? (
+          <View onLayout={(e) => { hostZoneY.current = e.nativeEvent.layout.y; }}>
+            <HostOnlyZone ref={hostZoneRef} host={host} event={event} />
+          </View>
+        ) : null}
 
         <View style={{ paddingHorizontal: 20 }}>
           <MeetingLinkRevealCard event={event} />

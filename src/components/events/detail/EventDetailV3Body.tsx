@@ -7,10 +7,11 @@
  *
  * Reads only from EventDoc; "who's going" is passed in from the public roster.
  */
+import { useState } from 'react';
 import { View, Text, Pressable, Linking, StyleSheet, ScrollView, TextInput } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import {
-  BadgeCheck, MapPin, Video, Lock, Navigation, UserPlus, Play,
+  BadgeCheck, MapPin, Video, Lock, Navigation, UserPlus, Play, Pencil,
 } from 'lucide-react-native';
 import type { EventDoc } from '@/services/eventService';
 import type { MediaViewerItem } from '@/components/profile/MediaViewer';
@@ -19,6 +20,8 @@ import {
 } from '@/lib/eventDetailV3';
 import InlineEdit from './edit/InlineEdit';
 import EditableList from './edit/EditableList';
+import EditFocusGlow from './edit/EditFocusGlow';
+import { useCaretToEnd } from './edit/useCaretToEnd';
 import type { EventEditController } from './edit/useEventEdit';
 
 /* ── v6 / E·9 palette ── (canvas = A·Minimal C.canvas #121216) */
@@ -57,6 +60,9 @@ interface Props {
   /** Host "Edit in Preview": About / price / What's-included / Line-up become inline
    *  editors. When absent the body renders byte-identically to view/preview. */
   edit?: EventEditController | null;
+  /** Host "Edit in Preview": the facts (When/Where/Spots) pencil → scroll to the host
+   *  zone + open its Date & location sheet. Edit mode only. */
+  onEditFacts?: () => void;
 }
 
 const AVT_COLORS = ['#8a4a2a', '#46307a', '#2c5a4a', '#6a2a44', '#2a4a6a'];
@@ -72,7 +78,7 @@ function SectionLabel({ children, aside }: { children: string; aside?: string })
   );
 }
 
-export default function EventDetailV3Body({ event, goingCount = 0, goingNames = [], organizerId, onOpenProfile, media = [], onOpenMedia, edit }: Props) {
+export default function EventDetailV3Body({ event, goingCount = 0, goingNames = [], organizerId, onOpenProfile, media = [], onOpenMedia, edit, onEditFacts }: Props) {
   const loc = event.location;
   const online = loc?.kind === 'online';
   const total = event.capacity?.total ?? 0;
@@ -105,6 +111,17 @@ export default function EventDetailV3Body({ event, goingCount = 0, goingNames = 
           unit={total > 0 ? 'left' : undefined}
           last
         />
+        {edit && onEditFacts ? (
+          <Pressable
+            onPress={onEditFacts}
+            hitSlop={8}
+            style={styles.factsPen}
+            accessibilityRole="button"
+            accessibilityLabel="Edit date, location and capacity"
+          >
+            <Pencil size={14} color={ORANGE} strokeWidth={2} />
+          </Pressable>
+        ) : null}
       </View>
 
 
@@ -248,19 +265,7 @@ export default function EventDetailV3Body({ event, goingCount = 0, goingNames = 
       {edit && edit.paid && edit.priceEditable ? (
         <View style={styles.sec}>
           <SectionLabel>Getting in</SectionLabel>
-          <View style={styles.priceRow}>
-            <Text style={styles.priceCur}>₹</Text>
-            <TextInput
-              value={edit.price ? String(edit.price) : ''}
-              onChangeText={(t) => edit.setPrice(Number(t.replace(/[^0-9]/g, '')) || 0)}
-              keyboardType="number-pad"
-              placeholder="0"
-              placeholderTextColor="rgba(255,255,255,0.3)"
-              style={styles.priceInput}
-              accessibilityLabel="ticket price"
-            />
-            <Text style={styles.priceUnit}>per ticket</Text>
-          </View>
+          <PriceField value={edit.price} onChange={edit.setPrice} />
         </View>
       ) : null}
 
@@ -317,6 +322,35 @@ function Fact({ label, value, sub, unit, last }: { label: string; value: string;
         {value}{unit ? <Text style={styles.factUnit}> {unit}</Text> : null}
       </Text>
       {sub ? <Text style={styles.factSub} numberOfLines={1}>{sub}</Text> : null}
+    </View>
+  );
+}
+
+/* ── Getting-in price (edit mode): ₹ + number + "per ticket", with the V1 focus glow. ── */
+function PriceField({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+  const [focused, setFocused] = useState(false);
+  const str = value ? String(value) : '';
+  const { selection, caretToEnd, onSelectionChange } = useCaretToEnd(str);
+  return (
+    <View style={styles.priceWrap}>
+      <EditFocusGlow visible={focused} radius={8} />
+      <View style={styles.priceRow}>
+        <Text style={styles.priceCur}>₹</Text>
+        <TextInput
+          value={str}
+          onChangeText={(t) => onChange(Number(t.replace(/[^0-9]/g, '')) || 0)}
+          onFocus={() => { setFocused(true); caretToEnd(); }}
+          onBlur={() => setFocused(false)}
+          selection={selection}
+          onSelectionChange={onSelectionChange}
+          keyboardType="number-pad"
+          placeholder="0"
+          placeholderTextColor="rgba(255,255,255,0.3)"
+          style={styles.priceInput}
+          accessibilityLabel="ticket price"
+        />
+        <Text style={styles.priceUnit}>per ticket</Text>
+      </View>
     </View>
   );
 }
@@ -493,6 +527,7 @@ const styles = StyleSheet.create({
   factVal: { fontFamily: OUTFIT_SEMI, fontSize: 12, color: T0, lineHeight: 18 },
   factUnit: { fontFamily: OUTFIT, fontSize: 12, color: T2 },
   factSub: { fontFamily: OUTFIT, fontSize: 12, color: T2, marginTop: 4 },
+  factsPen: { flexShrink: 0, paddingLeft: 12, justifyContent: 'center' },
 
   meta: {
     flexDirection: 'row',
@@ -523,10 +558,11 @@ const styles = StyleSheet.create({
   aboutH: { fontFamily: SERIF, fontSize: 20, color: T0, letterSpacing: -0.2, marginBottom: 10 },
   p: { fontFamily: OUTFIT, fontSize: 14.5, lineHeight: 24, color: T1 },
 
-  /* Getting-in (price) — edit mode only */
+  /* Getting-in (price) — edit mode only. No underline: the V1 focus glow marks it. */
+  priceWrap: { position: 'relative', alignSelf: 'flex-start' },
   priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
   priceCur: { fontFamily: SERIF, fontSize: 26, color: T0 },
-  priceInput: { fontFamily: SERIF, fontSize: 26, color: T0, padding: 0, minWidth: 90, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.14)' },
+  priceInput: { fontFamily: SERIF, fontSize: 26, color: T0, padding: 0, minWidth: 90 },
   priceUnit: { fontFamily: OUTFIT, fontSize: 13, color: T2, marginLeft: 2 },
 
   /* Gallery rail (E·★): unlabelled full-bleed row of 150×112 tiles, tap → viewer. */

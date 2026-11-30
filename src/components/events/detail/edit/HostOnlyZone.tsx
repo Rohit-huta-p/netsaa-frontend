@@ -7,7 +7,7 @@
  * Gated entirely on edit mode by the caller (EventDetailViewer), so the view/preview
  * output stays byte-identical. P3 adds capacity, discounts, media + cover.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, TextInput } from 'react-native';
 import dayjs from 'dayjs';
 import { EyeOff, Shapes, DoorOpen, Clock, MessageSquare, Users, ShieldAlert, Eye, RotateCcw, Pencil, ChevronRight, X, CalendarDays, Ticket, Tag, Images } from 'lucide-react-native';
@@ -25,7 +25,10 @@ import {
   DateLocationSheetBody, DiscountsSheetBody, MediaSheetBody,
 } from './HostSheetBodies';
 
-type SheetKey = 'type' | 'details' | 'whenwhere' | 'questions' | 'age' | 'visibility' | 'refund' | 'discounts' | 'media';
+export type SheetKey = 'type' | 'details' | 'whenwhere' | 'questions' | 'age' | 'visibility' | 'refund' | 'discounts' | 'media';
+
+/** Imperative handle so a caller (e.g. the facts pencil) can open a specific sheet. */
+export type HostOnlyZoneHandle = { openSheet: (key: SheetKey) => void };
 
 const AGES: Record<number, string> = { 0: 'Any age', 16: '16+', 18: '18+', 21: '21+' };
 
@@ -41,12 +44,16 @@ const SHEETS: Record<SheetKey, { title: string; sub?: string; scroll?: boolean }
   media: { title: 'Photos & video', sub: 'Your cover, gallery photos and short clips.' },
 };
 
-export default function HostOnlyZone({ host, event }: { host: HostEditController; event: EventDoc }) {
+const HostOnlyZone = forwardRef<HostOnlyZoneHandle, { host: HostEditController; event: EventDoc }>(
+  function HostOnlyZone({ host, event }, ref) {
   const form = useComposerStoreV4((s) => s.form);
   const update = useComposerStoreV4((s) => s.update);
   const updateSpot = useComposerStoreV4((s) => s.updateSpot);
   const [sheet, setSheet] = useState<SheetKey | null>(null);
   const [calOpen, setCalOpen] = useState(false);
+
+  // Let a caller open a specific sheet (the facts pencil opens 'whenwhere').
+  useImperativeHandle(ref, () => ({ openSheet: (k: SheetKey) => setSheet(k) }), []);
 
   // Drive Mux reel polling for the whole edit session. The composer runs this at its shell
   // level so polling survives step changes; edit mode has no shell, so the host zone — always
@@ -205,7 +212,9 @@ export default function HostOnlyZone({ host, event }: { host: HostEditController
       />
     </View>
   );
-}
+});
+
+export default HostOnlyZone;
 
 type Form = ReturnType<typeof useComposerStoreV4.getState>['form'];
 

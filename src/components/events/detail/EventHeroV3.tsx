@@ -128,6 +128,7 @@ export default function EventHeroV3({ event, onBack, onShare, onSave, saved = fa
             textStyle={styles.title}
             placeholder="Event title"
             multiline
+            autoGrow
             onHero
             accessibilityLabel="title"
           />

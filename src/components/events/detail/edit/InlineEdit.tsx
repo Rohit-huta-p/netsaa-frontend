@@ -8,7 +8,7 @@
  * (debounced) job via `onChangeText`.
  */
 import { useRef, useState } from 'react';
-import { View, TextInput, Pressable, StyleSheet, type TextStyle, type StyleProp } from 'react-native';
+import { View, TextInput, Pressable, StyleSheet, Platform, type TextStyle, type StyleProp } from 'react-native';
 import { Pencil } from 'lucide-react-native';
 import EditFocusGlow from './EditFocusGlow';
 import { useCaretToEnd } from './useCaretToEnd';
@@ -22,6 +22,10 @@ interface Props {
   textStyle?: StyleProp<TextStyle>;
   placeholder?: string;
   multiline?: boolean;
+  /** Grow the input to its content EXACTLY (no reserved extra line) — for the title,
+   *  which is usually one line but must wrap. Uses scrollEnabled=false on native; on web
+   *  the height is still tracked. About does NOT pass this, so its path is unchanged. */
+  autoGrow?: boolean;
   /** White pencil for use over the dark hero photo. */
   onHero?: boolean;
   accessibilityLabel?: string;
@@ -30,7 +34,7 @@ interface Props {
 }
 
 export default function InlineEdit({
-  value, onChangeText, textStyle, placeholder, multiline, onHero, accessibilityLabel, onCommit,
+  value, onChangeText, textStyle, placeholder, multiline, autoGrow, onHero, accessibilityLabel, onCommit,
 }: Props) {
   const ref = useRef<TextInput>(null);
   const [focused, setFocused] = useState(false);
@@ -55,8 +59,9 @@ export default function InlineEdit({
           placeholder={placeholder}
           placeholderTextColor={onHero ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.3)'}
           multiline={multiline}
+          scrollEnabled={autoGrow ? false : undefined}
           onContentSizeChange={multiline ? (e) => setHeight(e.nativeEvent.contentSize.height) : undefined}
-          style={[textStyle, styles.input, multiline && height ? { height } : null]}
+          style={[textStyle, styles.input, multiline && height && (!autoGrow || Platform.OS === 'web') ? { height } : null]}
           accessibilityLabel={accessibilityLabel}
         />
         <Pressable

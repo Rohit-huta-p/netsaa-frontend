@@ -2,10 +2,15 @@
  * EditableList — a string list the host edits inline on the "Edit in Preview" surface:
  * each row is an in-place TextInput with a remove (×), and an "Add …" row at the end.
  * Reused for What's-included (the strings themselves) and Day-by-day / Line-up (the
- * item titles, mapped by the caller). Purely presentational; the caller debounces saves.
+ * item titles, mapped by the caller). The row being edited shows the V1 focus glow and
+ * drops the caret at the end; only one row glows at a time (it follows TextInput focus).
+ * Purely presentational; the caller debounces saves.
  */
+import { useState } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet, type TextStyle, type StyleProp } from 'react-native';
 import { X, Plus } from 'lucide-react-native';
+import EditFocusGlow from './EditFocusGlow';
+import { useCaretToEnd } from './useCaretToEnd';
 
 const ORANGE = '#FF6B35';
 const T2 = '#8C857B';
@@ -24,37 +29,73 @@ interface Props {
   onCommit?: () => void;
 }
 
+interface RowProps {
+  item: string;
+  index: number;
+  prefix: 'dot' | 'index';
+  placeholder?: string;
+  itemTextStyle?: StyleProp<TextStyle>;
+  onChangeText: (value: string) => void;
+  onRemove: () => void;
+  onCommit?: () => void;
+}
+
+function EditableListRow({ item, index, prefix, placeholder, itemTextStyle, onChangeText, onRemove, onCommit }: RowProps) {
+  const [focused, setFocused] = useState(false);
+  const { selection, caretToEnd, onSelectionChange } = useCaretToEnd(item);
+
+  return (
+    <View style={styles.rowWrap}>
+      <EditFocusGlow visible={focused} radius={8} />
+      <View style={styles.row}>
+        {prefix === 'index' ? (
+          <Text style={styles.idx}>{String(index + 1).padStart(2, '0')}</Text>
+        ) : (
+          <View style={styles.dot} />
+        )}
+        <TextInput
+          value={item}
+          onChangeText={onChangeText}
+          onFocus={() => { setFocused(true); caretToEnd(); }}
+          onBlur={() => { setFocused(false); onCommit?.(); }}
+          selection={selection}
+          onSelectionChange={onSelectionChange}
+          placeholder={placeholder}
+          placeholderTextColor="rgba(255,255,255,0.3)"
+          style={[styles.input, itemTextStyle]}
+          multiline
+        />
+        <Pressable
+          onPress={onRemove}
+          hitSlop={6}
+          style={styles.del}
+          accessibilityRole="button"
+          accessibilityLabel="Remove item"
+        >
+          <X size={13} color={T2} />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 export default function EditableList({
   items, onChangeAt, onRemoveAt, onAdd, addLabel, placeholder, itemTextStyle, prefix = 'dot', onCommit,
 }: Props) {
   return (
     <View>
       {items.map((item, i) => (
-        <View key={`li-${i}`} style={styles.row}>
-          {prefix === 'index' ? (
-            <Text style={styles.idx}>{String(i + 1).padStart(2, '0')}</Text>
-          ) : (
-            <View style={styles.dot} />
-          )}
-          <TextInput
-            value={item}
-            onChangeText={(v) => onChangeAt(i, v)}
-            onBlur={onCommit}
-            placeholder={placeholder}
-            placeholderTextColor="rgba(255,255,255,0.3)"
-            style={[styles.input, itemTextStyle]}
-            multiline
-          />
-          <Pressable
-            onPress={() => onRemoveAt(i)}
-            hitSlop={6}
-            style={styles.del}
-            accessibilityRole="button"
-            accessibilityLabel="Remove item"
-          >
-            <X size={13} color={T2} />
-          </Pressable>
-        </View>
+        <EditableListRow
+          key={`li-${i}`}
+          item={item}
+          index={i}
+          prefix={prefix}
+          placeholder={placeholder}
+          itemTextStyle={itemTextStyle}
+          onChangeText={(v) => onChangeAt(i, v)}
+          onRemove={() => onRemoveAt(i)}
+          onCommit={onCommit}
+        />
       ))}
       <Pressable onPress={onAdd} style={styles.add} accessibilityRole="button" accessibilityLabel={addLabel}>
         <Plus size={14} color={ORANGE} />
@@ -65,6 +106,8 @@ export default function EditableList({
 }
 
 const styles = StyleSheet.create({
+  // A little horizontal room for the glow; the matching negative margin keeps the row width.
+  rowWrap: { position: 'relative', paddingHorizontal: 4, marginHorizontal: -4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: HAIR },
   idx: { fontFamily: 'SpaceMono-Bold', fontSize: 11, color: ORANGE, letterSpacing: 0.6, width: 26, paddingTop: 2 },
   dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: ORANGE, flexShrink: 0 },

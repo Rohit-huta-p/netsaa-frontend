@@ -127,7 +127,6 @@ export default function EventHeroV3({ event, onBack, onShare, onSave, saved = fa
             onChangeText={edit.setTitle}
             textStyle={styles.title}
             placeholder="Event title"
-            multiline
             onHero
             accessibilityLabel="title"
           />
@@ -140,7 +139,6 @@ export default function EventHeroV3({ event, onBack, onShare, onSave, saved = fa
             onChangeText={edit.setTagline}
             textStyle={styles.tagline}
             placeholder="Add a tagline"
-            multiline
             onHero
             accessibilityLabel="tagline"
           />

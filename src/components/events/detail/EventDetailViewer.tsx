@@ -145,6 +145,7 @@ export default function EventDetailViewer({
           saved={saved}
           goingCount={roster?.count ?? 0}
           edit={activeEdit}
+          onOpenHostSheet={editing ? openHostSheet : undefined}
         />
         <EventDetailV3Body
           event={event}

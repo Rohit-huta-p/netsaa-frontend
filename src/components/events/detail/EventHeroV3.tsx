@@ -12,12 +12,13 @@ import { useState } from 'react';
 import { View, Text, Pressable, Dimensions, FlatList, StyleSheet } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ChevronLeft, Share2, Bookmark } from 'lucide-react-native';
+import { ChevronLeft, Share2, Bookmark, Pencil } from 'lucide-react-native';
 import NetsaVideoPlayer from '@/components/media/NetsaVideoPlayer';
 import type { EventDoc, EventMedia } from '@/services/eventService';
 import { eyebrow as buildEyebrow } from '@/lib/eventDetailV3';
 import InlineEdit from './edit/InlineEdit';
 import type { EventEditController } from './edit/useEventEdit';
+import type { SheetKey } from './edit/HostOnlyZone';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 const HERO_H = 220;
@@ -35,9 +36,11 @@ interface Props {
   goingLine?: string;
   /** Host "Edit in Preview": title + tagline become inline editors. */
   edit?: EventEditController | null;
+  /** Host "Edit in Preview": the eyebrow (type · craft) pencil → open a host sheet. */
+  onOpenHostSheet?: (key: SheetKey) => void;
 }
 
-export default function EventHeroV3({ event, onBack, onShare, onSave, saved = false, goingCount = 0, goingLine, edit }: Props) {
+export default function EventHeroV3({ event, onBack, onShare, onSave, saved = false, goingCount = 0, goingLine, edit, onOpenHostSheet }: Props) {
   const [index, setIndex] = useState(0);
   const media: EventMedia[] = [...(event.media ?? [])].sort((a, b) => a.sortOrder - b.sortOrder);
   const hasMedia = media.length > 0;
@@ -120,7 +123,16 @@ export default function EventHeroV3({ event, onBack, onShare, onSave, saved = fa
       {/* Headline overlay — editable in place when in edit mode (pointerEvents must
           allow taps so the inline inputs are reachable). */}
       <View style={styles.headline} pointerEvents={edit ? 'box-none' : 'none'}>
-        <Text style={styles.eyebrow}>{buildEyebrow(event).toUpperCase()}</Text>
+        {edit && onOpenHostSheet ? (
+          <View style={styles.eyebrowRow}>
+            <Text style={[styles.eyebrow, { marginBottom: 0 }]}>{buildEyebrow(event).toUpperCase()}</Text>
+            <Pressable onPress={() => onOpenHostSheet('type')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Edit event type">
+              <Pencil size={10} color="rgba(255,255,255,0.75)" strokeWidth={2} />
+            </Pressable>
+          </View>
+        ) : (
+          <Text style={styles.eyebrow}>{buildEyebrow(event).toUpperCase()}</Text>
+        )}
         {edit ? (
           <InlineEdit
             value={edit.title}
@@ -209,6 +221,7 @@ const styles = StyleSheet.create({
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.4)' },
   dotOn: { width: 18, borderRadius: 3, backgroundColor: '#fff' },
   headline: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 3, paddingHorizontal: 20, paddingBottom: 18, maxWidth: "80%" },
+  eyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 8 },
   eyebrow: { fontFamily: 'SpaceMono-Bold', fontSize: 10, letterSpacing: 2, color: 'rgba(243,239,232,0.82)', marginBottom: 8 },
   title: { fontFamily: 'DMSerifDisplay_400Regular', fontSize: 19, lineHeight: 28, letterSpacing: -0.5, color: '#fff', textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 20, textShadowOffset: { width: 0, height: 2 } },
   tagline: { fontFamily: 'Outfit-Regular', fontSize: 10, lineHeight: 20, color: 'rgba(243,239,232,0.9)', marginTop: 0, maxWidth: '90%' },

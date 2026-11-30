@@ -97,11 +97,17 @@ export default function EventDetailV3Body({ event, goingCount = 0, goingNames = 
     <View style={{ backgroundColor: BG }}>
       {/* ═══ FACTS ═══ */}
       <View style={styles.facts}>
-        <Fact label="When" value={dateRange(event.startsAt, event.endsAt)} sub={timeLine(event)} />
+        <Fact
+          label="When"
+          value={dateRange(event.startsAt, event.endsAt)}
+          sub={timeLine(event)}
+          onEdit={edit && onOpenHostSheet ? () => onOpenHostSheet('whenwhere') : undefined}
+        />
         <Fact
           label="Where"
           value={online ? 'Online' : (loc?.venueName || (loc as any)?.city || 'TBA')}
           sub={online ? (loc?.onlinePlatform || 'Link on register') : ((loc as any)?.city || '')}
+          onEdit={edit && onOpenHostSheet ? () => onOpenHostSheet('whenwhere') : undefined}
         />
         <Fact
           label="Spots"
@@ -109,17 +115,6 @@ export default function EventDetailV3Body({ event, goingCount = 0, goingNames = 
           unit={total > 0 ? 'left' : undefined}
           last
         />
-        {edit && onOpenHostSheet ? (
-          <Pressable
-            onPress={() => onOpenHostSheet('whenwhere')}
-            hitSlop={8}
-            style={styles.factsPen}
-            accessibilityRole="button"
-            accessibilityLabel="Edit date, location and capacity"
-          >
-            <Pencil size={11} color={ORANGE} strokeWidth={2} />
-          </Pressable>
-        ) : null}
       </View>
 
 
@@ -322,10 +317,17 @@ export default function EventDetailV3Body({ event, goingCount = 0, goingNames = 
 }
 
 /* ── Fact cell ── */
-function Fact({ label, value, sub, unit, last }: { label: string; value: string; sub?: string; unit?: string; last?: boolean }) {
+function Fact({ label, value, sub, unit, last, onEdit }: { label: string; value: string; sub?: string; unit?: string; last?: boolean; onEdit?: () => void }) {
   return (
     <View style={[styles.fact, last && { borderRightWidth: 0, paddingRight: 0 }, !last && { paddingRight: 14 }]}>
-      <Text style={styles.factLabel}>{label}</Text>
+      <View style={styles.factLabelRow}>
+        <Text style={styles.factLabel}>{label}</Text>
+        {onEdit ? (
+          <Pressable onPress={onEdit} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Edit ${label.toLowerCase()}`}>
+            <Pencil size={10} color={ORANGE} strokeWidth={2} />
+          </Pressable>
+        ) : null}
+      </View>
       <Text style={styles.factVal} numberOfLines={2}>
         {value}{unit ? <Text style={styles.factUnit}> {unit}</Text> : null}
       </Text>
@@ -502,11 +504,11 @@ const styles = StyleSheet.create({
 
   facts: { flexDirection: 'row', paddingHorizontal: PAD, paddingTop: 20 },
   fact: { flex: 1, minWidth: 0, borderRightWidth: 1, borderRightColor: HAIR2, paddingLeft: 0 },
-  factLabel: { fontFamily: MONO, fontSize: 9.5, letterSpacing: 1.4, textTransform: 'uppercase', color: T3, marginBottom: 7 },
+  factLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 7 },
+  factLabel: { fontFamily: MONO, fontSize: 9.5, letterSpacing: 1.4, textTransform: 'uppercase', color: T3 },
   factVal: { fontFamily: OUTFIT_SEMI, fontSize: 12, color: T0, lineHeight: 18 },
   factUnit: { fontFamily: OUTFIT, fontSize: 12, color: T2 },
   factSub: { fontFamily: OUTFIT, fontSize: 12, color: T2, marginTop: 4 },
-  factsPen: { flexShrink: 0, paddingLeft: 12, justifyContent: 'center' },
 
   meta: {
     flexDirection: 'row',

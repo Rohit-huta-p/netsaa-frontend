@@ -30,7 +30,7 @@ import { usePublicRoster } from '@/hooks/usePublicRoster';
 import MediaViewer, { type MediaViewerItem } from '@/components/profile/MediaViewer';
 import { muxPoster } from '@/components/media/NetsaVideoPlayer';
 import type { EventEditController, HostEditController, SaveState } from './edit/useEventEdit';
-import HostOnlyZone, { type HostOnlyZoneHandle } from './edit/HostOnlyZone';
+import HostOnlyZone, { type HostOnlyZoneHandle, type SheetKey } from './edit/HostOnlyZone';
 
 const CANVAS = '#121216'; // A·Minimal C.canvas
 
@@ -71,11 +71,11 @@ export default function EventDetailViewer({
   const scrollRef = useRef<ScrollView>(null);
   const hostZoneY = useRef(0);
   const hostZoneRef = useRef<HostOnlyZoneHandle>(null);
-  // The facts (When/Where/Spots) are read-only here; their common pencil scrolls to the
-  // "Only you see this" zone and opens its Date & location sheet (capacity lives there too).
-  const editFacts = () => {
+  // Read-only sections (facts, price) carry a small pencil that scrolls to the "Only you
+  // see this" zone and opens the matching sheet — facts → Date & location, price → Pricing.
+  const openHostSheet = (key: SheetKey) => {
     scrollRef.current?.scrollTo({ y: Math.max(0, hostZoneY.current - 12), animated: true });
-    hostZoneRef.current?.openSheet('whenwhere');
+    hostZoneRef.current?.openSheet(key);
   };
 
   const organizerObj = typeof event.organizerId === 'object' ? event.organizerId : undefined;
@@ -155,7 +155,7 @@ export default function EventDetailViewer({
           media={galleryItems}
           onOpenMedia={setMediaIndex}
           edit={activeEdit}
-          onEditFacts={editing ? editFacts : undefined}
+          onOpenHostSheet={editing ? openHostSheet : undefined}
         />
 
         {/* Host-only zone — the rest of the event form, edit mode only. */}

@@ -40,7 +40,7 @@ const SHEETS: Record<SheetKey, { title: string; sub?: string; scroll?: boolean }
   age: { title: 'Age limit', sub: 'The minimum age to register.' },
   visibility: { title: 'Who can see it', scroll: false },
   refund: { title: 'Refund policy', scroll: false },
-  discounts: { title: 'Discounts & group rates', sub: 'Lower prices — for everyone, or for groups.' },
+  discounts: { title: 'Pricing & discounts', sub: 'Ticket price, discounts and group rates.' },
   media: { title: 'Photos & video', sub: 'Your cover, gallery photos and short clips.' },
 };
 
@@ -102,7 +102,7 @@ const HostOnlyZone = forwardRef<HostOnlyZoneHandle, { host: HostEditController; 
 
   const whenLabel = whenWhereSummary(form);
   const capValue = spot?.capacity ?? 0;
-  const discountLabel = form.offers.length ? discountSummary(form) : 'None';
+  const pricingLabel = `₹${(spot?.price ?? 0).toLocaleString('en-IN')}${form.offers.length ? '  ·  ' + discountSummary(form) : ''}`;
   const mediaLabel = mediaSummary(form);
 
   const setCapacity = (n: number) => { if (spot) { updateSpot(spot.id, { capacity: n }); if (n >= 1) host.scheduleSave(); } };
@@ -181,7 +181,7 @@ const HostOnlyZone = forwardRef<HostOnlyZoneHandle, { host: HostEditController; 
       <SheetRow icon={ShieldAlert} label="Age limit" value={ageLabel} onPress={() => setSheet('age')} />
       <SheetRow icon={Eye} label="Who can see it" value={visLabel} onPress={() => setSheet('visibility')} />
       {form.paid && singleSpot ? (
-        <SheetRow icon={Tag} label="Discounts & group rates" value={discountLabel} onPress={() => setSheet('discounts')} />
+        <SheetRow icon={Tag} label="Pricing & discounts" value={pricingLabel} onPress={() => setSheet('discounts')} />
       ) : null}
       {form.paid ? (
         <SheetRow icon={RotateCcw} label="Refund policy" value={refundLabel} onPress={() => setSheet('refund')} />

@@ -10,7 +10,7 @@
 import { useRef, useState } from 'react';
 import { View, TextInput, Pressable, StyleSheet, type TextStyle, type StyleProp } from 'react-native';
 import { Pencil } from 'lucide-react-native';
-import EditFocusGlow, { EDIT_GLOW } from './EditFocusGlow';
+import EditFocusGlow from './EditFocusGlow';
 import { useCaretToEnd } from './useCaretToEnd';
 
 const ORANGE = '#FF6B35';
@@ -66,7 +66,7 @@ export default function InlineEdit({
           accessibilityRole="button"
           accessibilityLabel={accessibilityLabel ? `Edit ${accessibilityLabel}` : 'Edit'}
         >
-          <Pencil size={14} color={penColor} strokeWidth={2} />
+          <Pencil size={11} color={penColor} strokeWidth={2} />
         </Pressable>
       </View>
     </View>
@@ -74,16 +74,10 @@ export default function InlineEdit({
 }
 
 const styles = StyleSheet.create({
-  // Padding gives the glow room to sit outside the text; the matching negative margin
-  // cancels it so the field doesn't shift relative to its read-only (view-mode) position.
-  wrap: {
-    position: 'relative',
-    borderRadius: EDIT_GLOW.radius,
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-    marginHorizontal: -6,
-    marginVertical: -4,
-  },
+  // Zero-size wrapper: edit mode must sit EXACTLY where the read-only text sits (no added
+  // gaps) — the field should look identical to preview, just with the pencil + focus glow.
+  // reach=1 keeps the glow hugging the text, so no padding is needed.
+  wrap: { position: 'relative' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   rowMultiline: { alignItems: 'flex-start' },
   input: {

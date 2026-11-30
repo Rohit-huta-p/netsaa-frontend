@@ -135,17 +135,15 @@ export default function EventHeroV3({ event, onBack, onShare, onSave, saved = fa
           <Text style={styles.title}>{event.title}</Text>
         )}
         {edit ? (
-          <View style={{ marginTop: 6 }}>
-            <InlineEdit
-              value={edit.tagline}
-              onChangeText={edit.setTagline}
-              textStyle={styles.tagline}
-              placeholder="Add a tagline"
-              multiline
-              onHero
-              accessibilityLabel="tagline"
-            />
-          </View>
+          <InlineEdit
+            value={edit.tagline}
+            onChangeText={edit.setTagline}
+            textStyle={styles.tagline}
+            placeholder="Add a tagline"
+            multiline
+            onHero
+            accessibilityLabel="tagline"
+          />
         ) : event.tagline ? (
           <Text style={styles.tagline}>{event.tagline}</Text>
         ) : null}

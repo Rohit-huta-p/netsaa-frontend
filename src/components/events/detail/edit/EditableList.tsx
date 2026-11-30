@@ -106,8 +106,7 @@ export default function EditableList({
 }
 
 const styles = StyleSheet.create({
-  // A little horizontal room for the glow; the matching negative margin keeps the row width.
-  rowWrap: { position: 'relative', paddingHorizontal: 4, marginHorizontal: -4 },
+  rowWrap: { position: 'relative' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: HAIR },
   idx: { fontFamily: 'SpaceMono-Bold', fontSize: 11, color: ORANGE, letterSpacing: 0.6, width: 26, paddingTop: 2 },
   dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: ORANGE, flexShrink: 0 },

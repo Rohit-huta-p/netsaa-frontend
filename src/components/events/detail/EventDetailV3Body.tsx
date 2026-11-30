@@ -119,7 +119,7 @@ export default function EventDetailV3Body({ event, goingCount = 0, goingNames = 
             accessibilityRole="button"
             accessibilityLabel="Edit date, location and capacity"
           >
-            <Pencil size={14} color={ORANGE} strokeWidth={2} />
+            <Pencil size={11} color={ORANGE} strokeWidth={2} />
           </Pressable>
         ) : null}
       </View>

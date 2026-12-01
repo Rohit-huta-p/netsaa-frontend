@@ -26,6 +26,9 @@ export interface ConfirmOptions {
   cancelLabel?: string;
   /** Red confirm button for genuinely destructive actions (delete/remove/block). */
   destructive?: boolean;
+  /** Acknowledge/message mode: one OK button, no Cancel; the promise always
+   *  resolves true. Use to surface errors or info on web, where RNW's Alert is inert. */
+  alert?: boolean;
 }
 
 export type ConfirmFn = (opts: ConfirmOptions) => Promise<boolean>;
@@ -53,7 +56,16 @@ const fallbackConfirm: ConfirmFn = (opts) =>
   new Promise<boolean>((resolve) => {
     if (Platform.OS === 'web') {
       const msg = [opts.title, opts.body].filter(Boolean).join('\n\n');
+      if (opts.alert) {
+        if (typeof window !== 'undefined' && typeof window.alert === 'function') window.alert(msg);
+        resolve(true);
+        return;
+      }
       resolve(typeof window !== 'undefined' && typeof window.confirm === 'function' ? window.confirm(msg) : true);
+      return;
+    }
+    if (opts.alert) {
+      Alert.alert(opts.title, opts.body, [{ text: opts.confirmLabel ?? 'OK', onPress: () => resolve(true) }]);
       return;
     }
     Alert.alert(opts.title, opts.body, [
@@ -111,17 +123,19 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                 <Text className="font-outfit" style={{ color: TEXT_2, fontSize: 14.5, lineHeight: 21 }}>{opts.body}</Text>
               ) : null}
               <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
-                <Pressable
-                  onPress={() => settle(false)}
-                  style={{ flex: 1, height: 48, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: SURFACE, borderWidth: 1, borderColor: HAIRLINE }}
-                >
-                  <Text className="font-outfit" style={{ color: TEXT_0, fontWeight: '600', fontSize: 14 }}>{opts?.cancelLabel ?? 'Cancel'}</Text>
-                </Pressable>
+                {!opts?.alert ? (
+                  <Pressable
+                    onPress={() => settle(false)}
+                    style={{ flex: 1, height: 48, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: SURFACE, borderWidth: 1, borderColor: HAIRLINE }}
+                  >
+                    <Text className="font-outfit" style={{ color: TEXT_0, fontWeight: '600', fontSize: 14 }}>{opts?.cancelLabel ?? 'Cancel'}</Text>
+                  </Pressable>
+                ) : null}
                 <Pressable
                   onPress={() => settle(true)}
                   style={{ flex: 1, height: 48, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: destructive ? RED : ORANGE }}
                 >
-                  <Text className="font-outfit" style={{ color: destructive ? '#fff' : ORANGE_INK, fontWeight: '700', fontSize: 14 }}>{opts?.confirmLabel ?? 'Confirm'}</Text>
+                  <Text className="font-outfit" style={{ color: destructive ? '#fff' : ORANGE_INK, fontWeight: '700', fontSize: 14 }}>{opts?.confirmLabel ?? (opts?.alert ? 'OK' : 'Confirm')}</Text>
                 </Pressable>
               </View>
             </View>

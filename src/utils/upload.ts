@@ -10,6 +10,7 @@ import mediaService, { MediaPurpose, EntityType } from '../services/mediaService
 
 export interface UploadOptions {
     uri: string;           // Local file URI from ImagePicker
+    blob?: Blob;           // Pre-fetched bytes — reused so we don't fetch `uri` twice
     uploadUrl: string;     // Presigned PUT URL
     contentType: string;   // MIME type
     onProgress?: (progress: number) => void;
@@ -45,11 +46,13 @@ export interface RetryConfig {
  *           Only direct-to-S3 PUT requests.
  */
 export async function uploadToS3(options: UploadOptions): Promise<UploadResult> {
-    const { uri, uploadUrl, contentType, onProgress } = options;
+    const { uri, blob: providedBlob, uploadUrl, contentType, onProgress } = options;
 
     try {
-        const fileResponse = await fetch(uri);
-        const blob = await fileResponse.blob();
+        // Reuse the already-read bytes when the caller passes them. A second fetch
+        // of the on-device crop output's blob: URL can return an empty body on iOS
+        // WebKit, so avoid re-fetching when we already have the blob.
+        const blob = providedBlob ?? await (await fetch(uri)).blob();
 
         await new Promise<void>((resolve, reject) => {
             const xhr = new XMLHttpRequest();
@@ -137,7 +140,23 @@ export async function uploadMediaFlow(
     const asset = await downscaleIfLarge(options.asset);
 
     const mimeType = asset.mimeType || 'application/octet-stream';
-    const fileSize = asset.fileSize || 0;
+
+    // Read the bytes ONCE here. This blob is BOTH the authoritative file size for
+    // the presign AND the exact bytes we PUT to S3. The cropper's own fileSize is
+    // best-effort and can come back 0 on iOS WebKit, and the backend presign hard-
+    // rejects fileSize <= 0 (silent 400) — so measure the blob, don't trust it.
+    let blob: Blob | undefined;
+    let fileSize = asset.fileSize || 0;
+    try {
+        blob = await (await fetch(asset.uri)).blob();
+        if (blob.size > 0) fileSize = blob.size;
+    } catch {
+        blob = undefined; // uploadToS3 will fall back to its own fetch
+    }
+
+    if (!fileSize) {
+        return { success: false, error: "Couldn't read the selected image (it looked empty). Please choose the photo again." };
+    }
 
     try {
         // Step 1: Get presigned URL
@@ -157,9 +176,10 @@ export async function uploadMediaFlow(
             return { success: false, error: presignResponse.message };
         }
 
-        // Step 2: Upload to S3
+        // Step 2: Upload to S3 (reuse the blob we already read above)
         const uploadResult = await uploadToS3({
             uri: asset.uri,
+            blob,
             uploadUrl: presignResponse.data.uploadUrl,
             contentType: mimeType,
             onProgress,

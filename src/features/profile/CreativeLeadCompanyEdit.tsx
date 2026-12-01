@@ -28,7 +28,6 @@ import {
     ScrollView,
     Image,
     ActivityIndicator,
-    Alert,
     StyleSheet,
     type LayoutChangeEvent,
     type NativeSyntheticEvent,
@@ -50,6 +49,7 @@ import { useOrganizer } from '@/hooks/useOrganizer';
 import { userKeys } from '@/hooks/useUser';
 import { usePickAndCrop } from '@/hooks/usePickAndCrop';
 import MediaCropper from '@/components/media/MediaCropper';
+import { useConfirm } from '@/components/ui/ConfirmProvider';
 import { uploadMediaFlow, validateMediaFile } from '@/utils/upload';
 import { SearchableMultiSelect } from '@/components/inputs/SearchableMultiSelect';
 import { CL_ORG_TYPES, normalizeOrgType } from '@/constants/orgTypes';
@@ -135,6 +135,7 @@ export function CreativeLeadCompanyEdit() {
     const userId = user?._id || '';
     const { organizer } = useOrganizer();
     const { pickAndCrop, cropperProps } = usePickAndCrop();
+    const confirm = useConfirm(); // web-safe error dialog (RNW Alert.alert is inert)
     // Deep-link target: /client/agency-profile?section=links opens scrolled to Links.
     const { section } = useLocalSearchParams<{ section?: string }>();
     const didDeepScroll = useRef(false);
@@ -229,23 +230,23 @@ export function CreativeLeadCompanyEdit() {
         const asset = await pickAndCrop('logo');
         if (!asset) return;
         const v = validateMediaFile(asset as any, false);
-        if (!v.valid) { Alert.alert('Invalid image', v.error); return; }
+        if (!v.valid) { confirm({ title: 'Invalid image', body: v.error, confirmLabel: 'OK', alert: true }); return; }
         setLogoUploading(true);
         const res = await uploadMediaFlow({ asset: asset as any, entityType: 'organizer', entityId: userId, purpose: 'logo' });
         setLogoUploading(false);
         if (res.success && res.url) { setLogoUrl(res.url); mark(); }
-        else Alert.alert('Upload failed', res.error || 'Unknown error');
+        else confirm({ title: "Couldn't upload image", body: res.error || 'Something went wrong. Please try again.', confirmLabel: 'OK', alert: true });
     };
     const pickCover = async () => {
         const asset = await pickAndCrop('cover');
         if (!asset) return;
         const v = validateMediaFile(asset as any, false);
-        if (!v.valid) { Alert.alert('Invalid image', v.error); return; }
+        if (!v.valid) { confirm({ title: 'Invalid image', body: v.error, confirmLabel: 'OK', alert: true }); return; }
         setCoverUploading(true);
         const res = await uploadMediaFlow({ asset: asset as any, entityType: 'user', entityId: userId, purpose: 'banner' });
         setCoverUploading(false);
         if (res.success && res.url) { setCoverUrl(res.url); mark(); }
-        else Alert.alert('Upload failed', res.error || 'Unknown error');
+        else confirm({ title: "Couldn't upload image", body: res.error || 'Something went wrong. Please try again.', confirmLabel: 'OK', alert: true });
     };
     const pickPhoto = async () => {
         if (photos.length >= MAX_PHOTOS) return;
@@ -255,12 +256,12 @@ export function CreativeLeadCompanyEdit() {
         if (result.canceled || !result.assets?.length) return;
         const asset = result.assets[0];
         const v = validateMediaFile(asset, false);
-        if (!v.valid) { Alert.alert('Invalid image', v.error); return; }
+        if (!v.valid) { confirm({ title: 'Invalid image', body: v.error, confirmLabel: 'OK', alert: true }); return; }
         setPhotosUploading((n) => n + 1);
         const res = await uploadMediaFlow({ asset, entityType: 'organizer', entityId: userId, purpose: 'gallery' });
         setPhotosUploading((n) => Math.max(0, n - 1));
         if (res.success && res.url) { setPhotos((p) => [...p, res.url!].slice(0, MAX_PHOTOS)); mark(); }
-        else Alert.alert('Upload failed', res.error || 'Unknown error');
+        else confirm({ title: "Couldn't upload image", body: res.error || 'Something went wrong. Please try again.', confirmLabel: 'OK', alert: true });
     };
     const removePhoto = (idx: number) => { setPhotos((p) => p.filter((_, i) => i !== idx)); mark(); };
     const toggleService = (v: string) => {

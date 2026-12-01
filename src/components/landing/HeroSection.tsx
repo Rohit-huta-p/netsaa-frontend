@@ -9,10 +9,10 @@ import { LANDING } from '@/constants/landingTheme';
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 const PROOF_AVATARS = [
-  'https://netsaa.com/landing/imgContainer.jpg',
-  'https://netsaa.com/landing/imgContainer1.jpg',
-  'https://netsaa.com/landing/imgContainer2.jpg',
-  'https://netsaa.com/landing/imgContainer3.jpg',
+  '/landing/imgContainer.jpg',
+  '/landing/imgContainer1.jpg',
+  '/landing/imgContainer2.jpg',
+  '/landing/imgContainer3.jpg',
 ];
 
 export default function HeroSection() {

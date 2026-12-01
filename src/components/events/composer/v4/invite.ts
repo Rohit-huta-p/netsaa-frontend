@@ -12,7 +12,7 @@
  * tokenised event URL when Q6 lands.
  */
 
-export const INVITE_LINK = 'https://netsaa.com';
+export const INVITE_LINK = 'https://netsa.app';
 
 /** First word of a display name, for "Invite <first name>". Falls back to the whole string. */
 export function inviteFirstName(displayName: string): string {

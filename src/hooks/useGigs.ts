@@ -1,10 +1,17 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import gigService from '../services/gigService';
-import { searchService } from '../services/searchService';
 import { Gig } from '../types/gig';
 import { useRouter } from 'expo-router';
 import { FilterState } from '../types/filters';
-import { countActiveFilters } from '../lib/constants/filters';
+import {
+    artistValues,
+    payValue,
+    cityValues,
+    isRemote,
+    expValues,
+    sortValue,
+    emptyGigFilters,
+} from '../components/gigs/discovery/gigFilterOptions';
 
 /**
  * Gig search request interface
@@ -20,63 +27,54 @@ export interface GigSearchRequest {
 export const gigKeys = {
     all: ['gigs'] as const,
     lists: () => [...gigKeys.all, 'list'] as const,
-    list: (page?: number, pageSize?: number) => [...gigKeys.lists(), { page, pageSize }] as const,
-    search: (q?: string, filters?: FilterState, page?: number) => ['search:gigs', q, filters, page] as const,
+    list: (params?: Record<string, any>) => [...gigKeys.lists(), params] as const,
     details: () => [...gigKeys.all, 'detail'] as const,
     detail: (id: string) => [...gigKeys.details(), id] as const,
     organizer: (organizerId: string) => [...gigKeys.all, 'organizer', organizerId] as const,
 };
 
 /**
- * Determines if we should use search-service based on request.
- * Use search-service only when:
- * - Query is provided, OR
- * - Filters are active
+ * Map the board's query + FilterState to the gigs-service GET /gigs query params.
+ * Mirrors the events board (useEventsList): multi-selects become CSV, and empty
+ * facets drop out (axios omits `undefined`), so a bare mount sends just paging.
  */
-const shouldUseSearchService = (request?: GigSearchRequest): boolean => {
-    if (!request) return false;
-
-    // Use search service if query is provided
-    const hasQuery = !!(request.q && request.q.trim().length > 0);
-
-    // Use search service if any filters are active
-    const hasFilters = !!(request.filters && countActiveFilters(request.filters) > 0);
-
-    return hasQuery || hasFilters;
+const buildGigListParams = (q: string, filters?: FilterState) => {
+    const f = filters ?? emptyGigFilters();
+    const crafts = artistValues(f);
+    const cities = cityValues(f);
+    const exps = expValues(f);
+    const pay = Number(payValue(f));
+    const sort = sortValue(f);
+    return {
+        q: q.trim() || undefined,
+        artistType: crafts.length ? crafts.join(',') : undefined,
+        city: cities.length ? cities.join(',') : undefined,
+        remote: isRemote(f) ? true : undefined,
+        minPay: pay > 0 ? pay : undefined,
+        experience: exps.length ? exps.join(',') : undefined,
+        sort: sort !== 'relevance' ? sort : undefined,
+    };
 };
 
 /**
  * Hook for fetching gigs.
  *
- * - On mount (no query, no filters): Uses gigs-service GET /gigs
- * - With query OR filters: Uses search-service POST /search/gigs
+ * Always hits gigs-service GET /gigs (basic Mongo), passing `q` + the board
+ * filters as query params — the same single-path model as the events board
+ * (useEventsList). The Atlas search-service is no longer used here; the global
+ * /search screen still uses it via useSearchQueries.
  *
  * @param request - Search request with q, filters, page, pageSize
  */
 export const useGigs = (request?: GigSearchRequest) => {
     const { q = '', filters, page = 1, pageSize = 20 } = request || {};
-    const useSearch = shouldUseSearchService(request);
+    const params = { ...buildGigListParams(q, filters), page, pageSize };
 
     return useQuery({
-        // Different queryKey based on which service we're using
-        queryKey: useSearch
-            ? gigKeys.search(q, filters, page)
-            : gigKeys.list(page, pageSize),
+        queryKey: gigKeys.list(params),
         queryFn: async () => {
-            if (useSearch) {
-                // Use search-service for filtered/searched results
-                const response = await searchService.searchGigs({
-                    q,
-                    filters,
-                    page,
-                    pageSize,
-                });
-                return response.results || [];
-            } else {
-                // Use gigs-service for unfiltered list (on mount)
-                const res = await gigService.getAllGigs({ page, pageSize });
-                return res.data.gigs;
-            }
+            const res = await gigService.getAllGigs(params);
+            return res.data.gigs;
         },
         // Keep previous data while fetching new results
         placeholderData: (previousData) => previousData,

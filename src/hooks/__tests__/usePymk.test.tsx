@@ -10,6 +10,14 @@ jest.mock('@/services/pymkService', () => ({
   },
 }));
 
+// usePymk now keys/gates on the signed-in viewer; provide one.
+jest.mock('@/stores/authStore', () => {
+  const state = { user: { _id: 'me1' }, accessToken: 't' };
+  const useAuthStore: any = () => state;
+  useAuthStore.getState = () => state;
+  return { useAuthStore };
+});
+
 const makeWrapper = () => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return ({ children }: { children: React.ReactNode }) => (

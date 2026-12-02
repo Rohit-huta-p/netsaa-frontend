@@ -1,10 +1,10 @@
 // src/components/search/board/PymkRail.tsx
 //
 // "People you may know" horizontal rail for the idle state. Pulls from
-// connectionService.getPYMK(); the whole block degrades to nothing when the
-// endpoint is empty or unavailable (so it never shows a broken/empty shell).
-// Accepts an optional `data` override so the preview route can demo it without
-// a live backend. A·Minimal (search mockup, .rail/.pcard).
+// pymkService.list() (search-service /discover/pymk); the whole block degrades
+// to nothing when the endpoint is empty or unavailable (so it never shows a
+// broken/empty shell). Accepts an optional `data` override so the preview route
+// can demo it without a live backend. A·Minimal (search mockup, .rail/.pcard).
 
 import React, { useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, ActivityIndicator, Alert } from 'react-native';
@@ -12,6 +12,8 @@ import { useQuery } from '@tanstack/react-query';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Plus } from 'lucide-react-native';
 import connectionService from '@/services/connectionService';
+import { pymkService } from '@/services/pymkService';
+import { useAuthStore } from '@/stores/authStore';
 import { interpretConnectionError } from '@/utils/connectionErrors';
 import { C, F, ORANGE_SOFT, ORANGE_LINE, avatarGradient, initialOf, metaLine } from './theme';
 
@@ -31,14 +33,31 @@ export function PymkRail({
   data?: PymkSuggestion[];
   onOpenProfile?: (userId: string) => void;
 }) {
+  const { user } = useAuthStore();
+  const meId = (user as any)?._id as string | undefined;
+
   const query = useQuery({
-    queryKey: ['search', 'pymk'],
-    queryFn: () => connectionService.getPYMK(10),
+    queryKey: ['search', 'pymk', meId],
+    queryFn: async (): Promise<PymkSuggestion[]> => {
+      const res = await pymkService.list(1, 10);
+      const items: any[] = res?.items ?? [];
+      // Backend items are raw user docs (enrich.people) + reasons/mutualCount;
+      // normalise the few field names this card reads.
+      return items.map((it) => ({
+        userId: String(it._id),
+        displayName: it.displayName,
+        profileImageUrl: it.profileImageUrl ?? it.avatarUrl ?? it.cached?.avatarUrl,
+        artistType: it.artistType,
+        primaryCity: it.cached?.primaryCity ?? it.location?.city ?? it.city ?? null,
+        mutualCount: it.mutualCount,
+      }));
+    },
     staleTime: 1000 * 60 * 5,
-    enabled: data === undefined, // skip the fetch when an override is supplied
+    // skip when an override is supplied, or when there's no signed-in viewer
+    enabled: data === undefined && !!meId,
   });
 
-  const suggestions: PymkSuggestion[] = data ?? query.data?.suggestions ?? [];
+  const suggestions: PymkSuggestion[] = data ?? query.data ?? [];
   if (suggestions.length === 0) return null; // degrade to hidden
 
   return (

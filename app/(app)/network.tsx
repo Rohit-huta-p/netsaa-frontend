@@ -298,7 +298,12 @@ export default function NetworkPage() {
     // hasAny = should we render the rich-state body (vs the empty hero)?
     // User has content if they have connections or pending invites.
     const hasAny = inviteCount + connCount > 0;
-    const pymkItems = pymkData?.items ?? [];
+    // Backend items are raw user docs; normalise the fields the carousel reads.
+    const pymkItems = (pymkData?.items ?? []).map((it: any) => ({
+        ...it,
+        artistType: Array.isArray(it.artistType) ? it.artistType[0] : it.artistType,
+        city: it.city ?? it.cached?.primaryCity ?? it.location?.city,
+    }));
 
     // ──────────────────────────────────────────────────────────
     //  Render

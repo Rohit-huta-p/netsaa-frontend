@@ -472,7 +472,7 @@ export function SpotlightProfile({ userId, isOwner }: {
                                 <View style={{ alignItems: 'center' }}>
                                     <View style={st.actRow}>
                                         <Pressable onPress={openMessage} disabled={msgBusy} style={[st.abtn, st.abtnConnect]}>
-                                            {msgBusy ? <ActivityIndicator size="small" color="#FFB492" /> : <><MessageCircle size={15} color="#FF6B35" /><Text style={[st.abtnTx, { color: '#FFB492' }]}>Message</Text></>}
+                                            {msgBusy ? <ActivityIndicator size="small" color={C.t3} /> : <><MessageCircle size={15} color={C.t3} /><Text style={[st.abtnTx, { color: C.t3 }]}>Message</Text></>}
                                         </Pressable>
                                         <Pressable onPress={() => { haptic(); setMenuOpen((v) => !v); }} style={st.moreBtn}><MoreHorizontal size={18} color={C.t4} /></Pressable>
                                     </View>
@@ -492,7 +492,7 @@ export function SpotlightProfile({ userId, isOwner }: {
                                 </Pressable>
                             ) : (
                                 <Pressable onPress={onConnect} disabled={connBusy} style={[st.abtn, st.abtnConnect]}>
-                                    {connBusy ? <ActivityIndicator size="small" color="#FFB492" /> : <><UserPlus size={15} color="#FF6B35" /><Text style={[st.abtnTx, { color: '#FFB492' }]}>Connect</Text></>}
+                                    {connBusy ? <ActivityIndicator size="small" color={C.t3} /> : <><UserPlus size={15} color={C.t3} /><Text style={[st.abtnTx, { color: C.t3 }]}>Connect</Text></>}
                                 </Pressable>
                             )}
                         </View>
@@ -747,7 +747,7 @@ const st = StyleSheet.create({
     actRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
     abtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 20, borderWidth: 1, borderColor: 'transparent', minHeight: 40 },
     abtnTx: { fontFamily: 'Outfit-Bold', fontSize: 13 },
-    abtnConnect: { backgroundColor: 'rgba(255,107,53,0.10)', borderColor: 'rgba(255,107,53,0.42)' },
+    abtnConnect: { backgroundColor: 'rgba(255,255,255,0.05)', borderColor: 'rgba(255,255,255,0.18)' },
     abtnGhost: { borderColor: 'rgba(255,255,255,0.18)', backgroundColor: 'rgba(255,255,255,0.05)' },
     moreBtn: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
 
@@ -769,8 +769,8 @@ const st = StyleSheet.create({
     bio: { fontFamily: 'Outfit-Light', fontSize: 13.5, lineHeight: 23, color: '#C9C4CC' },
 
     pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-    pill: { paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999, backgroundColor: 'rgba(255,107,53,0.1)', borderWidth: 1, borderColor: 'rgba(255,107,53,0.28)' },
-    pillTx: { fontFamily: 'Outfit-Medium', fontSize: 12, color: '#FFC2A8' },
+    pill: { paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
+    pillTx: { fontFamily: 'Outfit-Medium', fontSize: 12, color: '#EDEDED' },
     pillPlain: { backgroundColor: 'transparent', borderColor: C.border2 },
 
     // bento

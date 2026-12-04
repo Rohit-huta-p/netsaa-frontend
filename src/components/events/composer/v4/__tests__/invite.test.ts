@@ -22,7 +22,7 @@ describe('invite builders', () => {
   });
 
   it('whatsapp URLs encode the text', () => {
-    const text = 'Hi Anjali! join: https://netsaa.com';
+    const text = 'Hi Anjali! join: https://netsa.app';
     expect(whatsappAppUrl(text)).toBe(`whatsapp://send?text=${encodeURIComponent(text)}`);
     expect(whatsappWebUrl(text)).toBe(`https://wa.me/?text=${encodeURIComponent(text)}`);
   });

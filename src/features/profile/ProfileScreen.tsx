@@ -31,6 +31,7 @@ import type { ConnectionContext } from '@/types/connection';
 import { useMutualConnections, useConnectionDegree, useMyConnectionsCount } from '@/hooks/useConnectionMeta';
 import { SimilarRail } from '@/components/profile/SimilarRail';
 import { useSimilarRail } from '@/hooks/useSimilar';
+import { SEARCH_SERVICE_ENABLED } from '@/lib/constants';
 
 // NOTE: module-load snapshot — fine for the bento grid math below, but the
 // fullscreen viewer must use the REACTIVE useWindowDimensions() hook instead
@@ -676,7 +677,9 @@ export const ProfileScreen: React.FC<Props> = ({ userId, isOwner, gigContext, hi
                 )}
 
                 {/* ═══ 17. SIMILAR ARTISTS RAIL (visitor-only) ═══ */}
-                {!isOwner && (
+                {/* Hidden while search-service is off (MVP kill-switch): the rail
+                    data comes from useSimilarRail → /discover/similar. Reversible. */}
+                {!isOwner && SEARCH_SERVICE_ENABLED && (
                     <View style={{ marginHorizontal: SECTION_PX }}>
                         <SimilarRail
                             items={similarData?.items ?? []}

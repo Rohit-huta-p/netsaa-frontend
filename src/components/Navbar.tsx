@@ -19,6 +19,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useSearchPreview } from '@/hooks/useSearchQueries';
+import { SEARCH_SERVICE_ENABLED } from '@/lib/constants';
 import conversationService from '@/services/conversationService';
 import { inviteService } from '@/services/inviteService';
 import authService from '@/services/authService';
@@ -540,8 +541,8 @@ export default function Navbar() {
             {isWeb && !isMobile ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 24 }}>
 
-                    {/* Desktop Search Bar */}
-                    {isAuthenticated && (
+                    {/* Desktop Search Bar — hidden while search-service is off (MVP kill-switch). */}
+                    {isAuthenticated && SEARCH_SERVICE_ENABLED && (
                         <View style={{ position: 'relative', zIndex: 50 }}>
                             <View style={{
                                 flexDirection: 'row', alignItems: 'center',
@@ -648,7 +649,9 @@ export default function Navbar() {
                 <View style={{ flexDirection: 'row', alignItems: 'center', position: 'relative', height: 40, gap: 8 }}>
                     {isAuthenticated ? (
                         <>
-                            {isMobile ? (
+                            {/* Mobile magnifier + tablet expand bar — both hidden while
+                                search-service is off (MVP kill-switch). */}
+                            {SEARCH_SERVICE_ENABLED && (isMobile ? (
                                 <TouchableOpacity
                                     onPress={() => { setSearchQuery(''); router.push('/(app)/search'); }}
                                     style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: '#1a1a24', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' }}
@@ -718,7 +721,7 @@ export default function Navbar() {
                                         </View>
                                     )}
                                 </>
-                            )}
+                            ))}
 
                             {/* Bell */}
                             <TouchableOpacity style={{ position: 'relative' }} onPress={() => router.push('/(app)/notifications')}>

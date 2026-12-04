@@ -57,6 +57,34 @@ export const SOCKET_URL = url('https://netsaa-backend.onrender.com', ':5001');
 export const API_GIGS_URL = url('https://netsaa-gigs-service.onrender.com/v1', ':5002/v1');
 export const API_EVENTS_URL = url('https://netsaa-events-service.onrender.com', ':5010');
 export const API_SEARCH_URL = url('https://netsaa-search-service.onrender.com', ':5003');
+
+/**
+ * Master kill-switch for every surface that talks to the search-service
+ * (API_SEARCH_URL / netsaa-search-service). MVP: OFF — the service is being
+ * turned off to cut hosting cost, so the app must make ZERO network calls to it.
+ *
+ * When false, these four features are hidden (components kept, not deleted, so
+ * the whole thing is reversible by flipping this flag):
+ *   1. Global /search screen (useSearchPeople/Gigs/Events) + its Navbar entries
+ *   2. Navbar typeahead/preview dropdown (useSearchPreview / useSearchTypeahead)
+ *   3. PYMK rails that hit search-service — the Network "Discover people"
+ *      carousel (usePymk → pymkService /discover/pymk). NB the search-board
+ *      PymkRail uses connectionService.getPYMK → users-service, NOT this service.
+ *   4. Similar artists rail + see-all page (useSimilar → /discover/similar)
+ *   (plus the event composer's "Featuring" people-pick, which shares
+ *    useSearchPeople — the plain-name + invite fallback still works.)
+ *
+ * The guarantee lives at the React Query layer: every search-service hook ANDs
+ * its `enabled` with this flag, so no request can fire regardless of UI. The
+ * entry-point UI is hidden on top so there are no dead affordances.
+ *
+ * Flip on per build with EXPO_PUBLIC_SEARCH_SERVICE_ENABLED=1 (and bring the
+ * search-service back up) to restore all of the above. Mirrors the
+ * EVENT_WAITLIST_ENABLED / EVENT_EDIT_IN_PREVIEW park patterns above/below.
+ */
+export const SEARCH_SERVICE_ENABLED =
+  process.env.EXPO_PUBLIC_SEARCH_SERVICE_ENABLED === '1' ||
+  process.env.EXPO_PUBLIC_SEARCH_SERVICE_ENABLED === 'true';
 // NOTE: media-service's Render public URL is netsaa-backend-yvy9, NOT netsaa-media-service
 // (that host has no service behind it). Don't "correct" this back without checking Render.
 export const API_MEDIA_URL = url('https://netsaa-backend-yvy9.onrender.com/v1', ':5004/v1');

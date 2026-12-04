@@ -1,5 +1,6 @@
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { searchService } from '../services/searchService';
+import { SEARCH_SERVICE_ENABLED } from '../lib/constants';
 
 // Keys for React Query
 export const SEARCH_KEYS = {
@@ -17,7 +18,7 @@ export const useSearchPreview = (debouncedQuery: string) => {
     return useQuery({
         queryKey: SEARCH_KEYS.preview(debouncedQuery),
         queryFn: () => searchService.preview(debouncedQuery),
-        enabled: debouncedQuery.length >= 2,
+        enabled: SEARCH_SERVICE_ENABLED && debouncedQuery.length >= 2,
         placeholderData: keepPreviousData,
         staleTime: 1000 * 60 * 1, // Cache for 1 min
     });
@@ -32,7 +33,7 @@ export const useSearchPeople = (debouncedQuery: string, crafts: string[] = []) =
     return useQuery({
         queryKey: SEARCH_KEYS.people(debouncedQuery, crafts),
         queryFn: () => searchService.searchPeople(debouncedQuery, crafts),
-        enabled: debouncedQuery.length >= 2 || crafts.length > 0,
+        enabled: SEARCH_SERVICE_ENABLED && (debouncedQuery.length >= 2 || crafts.length > 0),
         placeholderData: keepPreviousData,
     });
 };
@@ -44,7 +45,7 @@ export const useSearchGigs = (debouncedQuery: string, crafts: string[] = []) => 
     return useQuery({
         queryKey: SEARCH_KEYS.gigs(debouncedQuery, crafts),
         queryFn: () => searchService.searchGigs({ q: debouncedQuery, crafts }),
-        enabled: debouncedQuery.length >= 2 || crafts.length > 0,
+        enabled: SEARCH_SERVICE_ENABLED && (debouncedQuery.length >= 2 || crafts.length > 0),
         placeholderData: keepPreviousData,
     });
 };
@@ -56,7 +57,7 @@ export const useSearchEvents = (debouncedQuery: string, crafts: string[] = []) =
     return useQuery({
         queryKey: SEARCH_KEYS.events(debouncedQuery, crafts),
         queryFn: () => searchService.searchEvents({ q: debouncedQuery, crafts }),
-        enabled: debouncedQuery.length >= 2 || crafts.length > 0,
+        enabled: SEARCH_SERVICE_ENABLED && (debouncedQuery.length >= 2 || crafts.length > 0),
         placeholderData: keepPreviousData,
     });
 };

@@ -414,7 +414,7 @@ export function SpotlightProfile({ userId, isOwner }: {
                         )}
                     </View>
                     {/* ── Header — centered halo portrait (always sits low on the cover) ── */}
-                    <View style={[st.header, st.headerOnCover]}>
+                    <View style={[st.header, st.headerOnCover, menuOpen && { zIndex: 50 }]}>
                         <View style={st.avatarWrap}>
                             {/* halo glow — the signature Spotlight warmth behind the portrait */}
                             <Svg width={176} height={176} style={{ position: 'absolute', top: -13, left: -13 }} pointerEvents="none">
@@ -469,7 +469,7 @@ export function SpotlightProfile({ userId, isOwner }: {
                                     <Pencil size={14} color={C.t3} /><Text style={[st.abtnTx, { color: C.t3 }]}>Edit profile</Text>
                                 </Pressable>
                             ) : connected ? (
-                                <View style={{ alignItems: 'center' }}>
+                                <View style={{ alignItems: 'center', position: 'relative', zIndex: 50 }}>
                                     <View style={st.actRow}>
                                         <Pressable onPress={openMessage} disabled={msgBusy} style={[st.abtn, st.abtnConnect]}>
                                             {msgBusy ? <ActivityIndicator size="small" color={C.t3} /> : <><MessageCircle size={15} color={C.t3} /><Text style={[st.abtnTx, { color: C.t3 }]}>Message</Text></>}
@@ -751,7 +751,7 @@ const st = StyleSheet.create({
     abtnGhost: { borderColor: 'rgba(255,255,255,0.18)', backgroundColor: 'rgba(255,255,255,0.05)' },
     moreBtn: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
 
-    menu: { marginTop: 10, width: 210, backgroundColor: '#141418', borderWidth: 1, borderColor: C.border2, borderRadius: 14, overflow: 'hidden' },
+    menu: { position: 'absolute', top: 48, right: 0, zIndex: 50, elevation: 12, width: 210, backgroundColor: '#141418', borderWidth: 1, borderColor: C.border2, borderRadius: 14, overflow: 'hidden' },
     menuItem: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 14 },
     menuTx: { fontFamily: 'Outfit-SemiBold', fontSize: 13, color: C.t3 },
     menuDiv: { height: 1, backgroundColor: C.border },

@@ -51,16 +51,27 @@ function RowFor({ primary, sub, it, idx }: { primary: Primary; sub: string; it: 
 
   if (primary === 'gigs') {
     if (sub === 'applied') {
-      const title = it?.gig?.title ?? it?.gigTitle ?? 'Application';
-      const id = it?.gigId ?? it?.gig?._id ?? it?.gig?.id;
+      // getUserApplications populates `gigId` as the gig object
+      // (title / compensation / location / schedule / status). Older/flat
+      // shapes used `gig`, or a bare string gigId. Read defensively — the old
+      // code used `it.gig.*` (always undefined) + `id = it.gigId` (an object),
+      // which produced "Application" / blank pay / `/gigs/[object Object]`.
+      const gig = (it?.gigId && typeof it.gigId === 'object' ? it.gigId : null) ?? it?.gig ?? null;
+      const id = gig?._id ?? gig?.id ?? (typeof it?.gigId === 'string' ? it.gigId : undefined);
+      const title = gig?.title ?? it?.gigTitle ?? 'Application';
+      const loc =
+        (typeof gig?.location === 'string' ? gig.location : gig?.location?.city ?? gig?.location?.venueName) ??
+        it?.location;
+      const when = gig?.schedule?.startDate ?? gig?.startsAt ?? gig?.date;
+      const pay = gig?.compensation?.amount ?? it?.payRupees;
       return (
         <Row
           kind="gig"
           initial={initialOf(title)}
           title={title}
           pill={appPill(it?.status)}
-          meta={[it?.gig?.location ?? it?.location, it?.gig?.date ? fmtShortDate(it.gig.date) : null].filter(Boolean).join(' · ')}
-          right={fmtRupees(it?.gig?.payRupees ?? it?.payRupees)}
+          meta={[loc, when ? fmtShortDate(when) : null].filter(Boolean).join(' · ')}
+          right={fmtRupees(pay)}
           rightSub={fmtAgo(it?.appliedAt)}
           onPress={() => id && router.push(`/gigs/${id}` as any)}
         />
@@ -79,15 +90,20 @@ function RowFor({ primary, sub, it, idx }: { primary: Primary; sub: string; it: 
         />
       );
     }
+    // Saved gig — useSavedItems' SavedItem exposes `id` (not `_id`) and a
+    // pre-formatted `date` string; the old row read `it._id` (→ `/gigs/`, a
+    // dead tap) and had no payRupees (→ "Free"). Use id/payRupees from the
+    // transform, and show the already-formatted date as-is.
+    const savedDate = typeof it?.date === 'string' && !/TBD/i.test(it.date) ? it.date : null;
     return (
       <Row
         kind="gig"
         initial={initialOf(it?.title)}
         title={it?.title ?? 'Saved gig'}
-        meta={[it?.location ?? it?.city, it?.date ? fmtShortDate(it.date) : null].filter(Boolean).join(' · ')}
+        meta={[it?.location ?? it?.city, savedDate].filter(Boolean).join(' · ')}
         right={fmtRupees(it?.payRupees)}
         saved
-        onPress={() => router.push(`/gigs/${it?._id ?? ''}` as any)}
+        onPress={() => router.push(`/gigs/${it?.id ?? it?._id ?? ''}` as any)}
       />
     );
   }
@@ -116,7 +132,7 @@ function RowFor({ primary, sub, it, idx }: { primary: Primary; sub: string; it: 
         title={it?.title ?? 'Past event'}
         meta={it?.location ?? ''}
         rightSub="ATTENDED"
-        onPress={() => router.push(`/events/${it?._id ?? ''}` as any)}
+        onPress={() => router.push(`/events/${it?.id ?? it?._id ?? ''}` as any)}
       />
     );
   }

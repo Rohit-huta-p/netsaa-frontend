@@ -8,6 +8,14 @@ jest.mock('@/hooks/useSearchQueries', () => ({
   useSearchPeople: () => ({ data: { results: PEOPLE }, isFetching: false }),
 }));
 
+// PeopleSearchFieldV4 reads SEARCH_SERVICE_ENABLED (off by default) for its
+// placeholder + "no one matches" line. Force it on so these assertions reflect
+// the enabled search field (placeholder "Search NETSA or type a …", live rows).
+jest.mock('@/lib/constants', () => ({
+  ...jest.requireActual('@/lib/constants'),
+  SEARCH_SERVICE_ENABLED: true,
+}));
+
 import PeopleSearchFieldV4, { personFromResult, resultMeta } from '../PeopleSearchFieldV4';
 
 describe('personFromResult', () => {

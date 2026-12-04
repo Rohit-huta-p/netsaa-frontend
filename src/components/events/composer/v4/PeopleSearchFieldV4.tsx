@@ -11,6 +11,7 @@ import { View, Text, TextInput, Pressable, Image, ActivityIndicator, StyleSheet 
 import { Users, Send, UserPlus } from 'lucide-react-native';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useSearchPeople } from '@/hooks/useSearchQueries';
+import { SEARCH_SERVICE_ENABLED } from '@/lib/constants';
 import { C, F } from './theme';
 
 export interface PickedPerson { userId: string; displayName: string; avatarUrl?: string }
@@ -62,7 +63,7 @@ export default function PeopleSearchFieldV4({ roleLabel, existingUserIds, onPick
         <TextInput
           value={q} onChangeText={setQ} onSubmitEditing={addPlain} returnKeyType="done"
           autoCorrect={false} autoCapitalize="words"
-          placeholder={`Search NETSA or type a ${roleLabel.toLowerCase()}`} placeholderTextColor={C.dim2}
+          placeholder={SEARCH_SERVICE_ENABLED ? `Search NETSA or type a ${roleLabel.toLowerCase()}` : `Type a ${roleLabel.toLowerCase()} to add`} placeholderTextColor={C.dim2}
           style={st.input}
         />
         {active && isFetching ? <ActivityIndicator size="small" color={C.dim} />
@@ -89,7 +90,7 @@ export default function PeopleSearchFieldV4({ roleLabel, existingUserIds, onPick
             );
           })}
 
-          {active && !isFetching && results.length === 0 ? (
+          {SEARCH_SERVICE_ENABLED && active && !isFetching && results.length === 0 ? (
             <Text style={st.empty}>No one on NETSA matches “{typed}”.</Text>
           ) : null}
 

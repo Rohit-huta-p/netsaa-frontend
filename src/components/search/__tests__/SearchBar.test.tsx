@@ -18,6 +18,13 @@ jest.mock('@/services/searchService', () => ({
   },
 }));
 
+// SearchBar's useSearchTypeahead now gates `enabled` on the SEARCH_SERVICE_ENABLED
+// kill-switch (off by default). Force it on so the dropdown behaviour is tested.
+jest.mock('@/lib/constants', () => ({
+  ...jest.requireActual('@/lib/constants'),
+  SEARCH_SERVICE_ENABLED: true,
+}));
+
 const wrap = (node: React.ReactNode) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return <QueryClientProvider client={qc}>{node}</QueryClientProvider>;

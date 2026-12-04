@@ -404,11 +404,16 @@ const Num = ({ value, onChange, prefix, suffix, placeholder = '0' }: {
 export function DiscountsSheetBody({ scheduleSave }: SheetBodyProps) {
   const form = useComposerStoreV4((st) => st.form);
   const update = useComposerStoreV4((st) => st.update);
+  const updateSpot = useComposerStoreV4((st) => st.updateSpot);
   const { addOffer, updateOffer, removeOffer } = useComposerStoreV4.getState();
   const [deadlineFor, setDeadlineFor] = useState<string | null>(null);
   const [openDiscount, setOpenDiscount] = useState<string | null>(null);
 
   const basePrice = form.spots[0]?.price ?? 0;
+  const setBasePrice = (n: number) => {
+    const id = form.spots[0]?.id;
+    if (id) { updateSpot(id, { price: n }); if (n >= 1) scheduleSave(); }
+  };
   const discounts = form.offers.filter((o) => o.audience === 'everyone');
   const groupTiers = form.offers.filter((o) => o.audience === 'group');
   const upd = (id: string, patch: Partial<OfferV4>) => { updateOffer(id, patch); scheduleSave(); };
@@ -435,6 +440,10 @@ export function DiscountsSheetBody({ scheduleSave }: SheetBodyProps) {
 
   return (
     <View>
+      <Group label="Ticket price" sub="What one ticket costs. Discounts and group rates adjust it below.">
+        <Num prefix="₹" value={basePrice} onChange={setBasePrice} placeholder="0" />
+      </Group>
+
       <Group label="Discounts" optional sub="A lower price for everyone — each with its own deadline.">
         {discounts.map((o) => (
           <OfferDiscountCard key={o.id} o={o} open={openDiscount === o.id}

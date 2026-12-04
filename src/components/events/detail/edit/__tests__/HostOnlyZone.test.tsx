@@ -93,7 +93,7 @@ describe('HostOnlyZone', () => {
     render(<HostOnlyZone host={host as any} event={paidEvent} />);
     expect(screen.getByText('Date & location')).toBeTruthy();
     expect(screen.getByText('Capacity')).toBeTruthy();
-    expect(screen.getByText('Discounts & group rates')).toBeTruthy();
+    expect(screen.getByText('Pricing & discounts')).toBeTruthy();
   });
 
   it('hides capacity + discounts for a tiered (multi-spot) event, keeps date & location', () => {

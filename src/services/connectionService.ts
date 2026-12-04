@@ -115,6 +115,12 @@ const connectionService = {
      * Mutual connections between current user and target.
      * Returns { count, users[] } (users populated with displayName, role, profileImageUrl, artistType).
      */
+    // Accepted-connection count for any user (works for a viewed profile).
+    getConnectionCount: async (userId: string) => {
+        const { data } = await API.get(`/count/${userId}`);
+        return (data?.data?.count ?? 0) as number;
+    },
+
     getMutualConnections: async (userId: string, limit = 10) => {
         const { data } = await API.get(`/mutual/${userId}`, { params: { limit } });
         return data.data as {

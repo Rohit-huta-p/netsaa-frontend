@@ -30,7 +30,7 @@ import * as Haptics from 'expo-haptics';
 import { useUser, userKeys } from '@/hooks/useUser';
 import { useConfirm } from '@/components/ui/ConfirmProvider';
 import { useConnectionStatus } from '@/features/profile/hooks/useConnectionStatus';
-import { useMutualConnections, useMyConnectionsCount } from '@/hooks/useConnectionMeta';
+import { useMutualConnections, useMyConnectionsCount, useConnectionCount } from '@/hooks/useConnectionMeta';
 import { useMobileTabBarHeight } from '@/components/MobileTabBar';
 import { useProfileUiStore } from '@/stores/profileUiStore';
 import conversationService from '@/services/conversationService';
@@ -146,6 +146,8 @@ export function SpotlightProfile({ userId, isOwner }: {
     } = useConnectionStatus(userId, isOwner);
     const { data: mutualData } = useMutualConnections(isOwner ? undefined : userId);
     const { data: myConnectionsCount } = useMyConnectionsCount(isOwner);
+    // Visitor: the VIEWED user's accepted-connection count (my own count is irrelevant here).
+    const { data: viewedConnCount } = useConnectionCount(isOwner ? undefined : userId);
     const qc = useQueryClient();
     const authUser = useAuthStore((s) => s.user);
     const accessToken = useAuthStore((s) => s.accessToken);
@@ -199,7 +201,7 @@ export function SpotlightProfile({ userId, isOwner }: {
     const verified = (phoneVerified && emailVerified) || u.trustTier === 'verified' || !!u.isVerified;
 
     // Connections as quiet meta. Always shown (0 when no data); mutual is viewer-relative → visitor only.
-    const connections = isOwner ? (myConnectionsCount ?? 0) : (u.stats?.connections || 0);
+    const connections = isOwner ? (myConnectionsCount ?? 0) : (viewedConnCount ?? 0);
     const mutual = mutualData?.count ?? 0;
 
     // Showcase media — prefer structured `gallery` (per-photo caption/location).

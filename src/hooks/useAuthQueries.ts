@@ -18,7 +18,10 @@ export const useLogin = () => {
 
             if (token) {
                 console.log("useLogin: Processing valid login");
-                const user = data.user || await authService.getMe();
+                let user = data.user || await authService.getMe();
+                // Ensure role is populated — the login response can omit it,
+                // and the role decides the landing surface below.
+                if (!user?.role) user = await authService.getMe();
                 console.log("useLogin: User loaded", user);
 
                 setAuth({
@@ -38,7 +41,10 @@ export const useLogin = () => {
                 } else {
                     // No pending action, navigate normally
                     console.log("useLogin: No pending action, navigating...");
-                    if (user?.roles?.includes('organizer')) {
+                    if (
+                        useAuthStore.getState().role === 'creative_lead' ||
+                        user?.roles?.includes('organizer')
+                    ) {
                         console.log("useLogin: Redirecting to /dashboard");
                         router.replace('/(app)/dashboard');
                     } else {

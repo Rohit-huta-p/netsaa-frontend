@@ -308,7 +308,10 @@ export default function LoginScreen() {
                         setLoginError("Login failed — no token received.");
                         return;
                     }
-                    const user = data.data.user || (await authService.getMe());
+                    let user = data.data.user || (await authService.getMe());
+                    // Ensure role is populated — the login response can omit it,
+                    // and the role decides the landing surface below.
+                    if (!user?.role) user = await authService.getMe();
                     setAuth({ user, accessToken: token });
                     const store = usePendingAuthActionStore.getState();
                     if (store.pendingIntent?.returnPath) {
@@ -320,7 +323,12 @@ export default function LoginScreen() {
                     } else if (store.pendingAction) {
                         await store.executePendingAction();
                         router.back();
-                    } else if (user?.roles?.includes("organizer")) {
+                    } else if (
+                        useAuthStore.getState().role === "creative_lead" ||
+                        user?.roles?.includes("organizer")
+                    ) {
+                        // Hire-side roles (creative_lead / legacy organizer) land on the
+                        // role-aware dashboard — same surface as cold-start (app/index).
                         router.replace("/(app)/dashboard");
                     } else {
                         router.replace("/(app)/gigs");

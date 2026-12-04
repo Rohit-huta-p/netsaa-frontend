@@ -11,6 +11,7 @@ export interface SavedItem {
     icon: string;             // emoji representing category
     imageGradient: [string, string]; // LinearGradient color pair
     status?: string;          // raw status from API for conditional UI
+    payRupees?: number | null; // gig compensation (rupees) for the row pay fact; null/absent → unknown
     // Tab-specific extras:
     applicationStatus?: 'applied' | 'shortlisted' | 'rejected' | 'hired'; // Applied tab
     ticketCount?: number;     // Upcoming tab — number of issued tickets

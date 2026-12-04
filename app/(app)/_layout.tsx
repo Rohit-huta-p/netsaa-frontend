@@ -19,7 +19,15 @@ const PUBLIC_APP_ROUTE_PREFIXES = [
 ];
 
 function isPublicAppRoute(path: string): boolean {
-    return PUBLIC_APP_ROUTE_PREFIXES.some((prefix) => path === prefix || path.startsWith(prefix + '/') || path === prefix.replace(/\/$/, ''));
+    // Normalize each prefix to its no-trailing-slash base, then match the base
+    // exactly (e.g. the `/gigs` board) or any child under it (e.g. `/gigs/:id`).
+    // Earlier this did `path.startsWith(prefix + '/')`, but the prefixes already
+    // end in `/`, so it tested for `/gigs//` and a guest deep-link to a gig
+    // detail (`/gigs/123`) was wrongly bounced to login (Gig-QA blocker #6).
+    return PUBLIC_APP_ROUTE_PREFIXES.some((prefix) => {
+        const base = prefix.replace(/\/$/, '');
+        return path === base || path.startsWith(base + '/');
+    });
 }
 
 /**

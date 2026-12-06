@@ -11,7 +11,7 @@ import { useRef, useState } from 'react';
 import { View, Text, Pressable, Linking, StyleSheet, ScrollView } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import {
-  BadgeCheck, MapPin, Video, Lock, Navigation, UserPlus, Play, Pencil,
+  BadgeCheck, MapPin, Video, Lock, Navigation, UserPlus, Play, Pencil, Plus,
 } from 'lucide-react-native';
 import type { EventDoc } from '@/services/eventService';
 import type { MediaViewerItem } from '@/components/profile/MediaViewer';
@@ -86,6 +86,7 @@ function SectionLabel({ children, aside, onEdit }: { children: string; aside?: s
 export default function EventDetailV3Body({ event, goingCount = 0, goingNames = [], organizerId, onOpenProfile, media = [], onOpenMedia, edit, onOpenHostSheet }: Props) {
   const aboutRef = useRef<InlineEditHandle>(null);
   const [editFeaturing, setEditFeaturing] = useState(false);
+  const [editAgenda, setEditAgenda] = useState(false);
   const loc = event.location;
   const online = loc?.kind === 'online';
   const total = event.capacity?.total ?? 0;
@@ -106,6 +107,8 @@ export default function EventDetailV3Body({ event, goingCount = 0, goingNames = 
   const featuring: FeatPerson[] = edit
     ? edit.people.map((p) => ({ name: p.displayName, role: p.role, invited: !!p.invited, userId: p.userId, avatarUrl: p.avatarUrl }))
     : (event.people ?? []).map((p) => ({ name: p.displayName, role: p.role, invited: p.invite?.status === 'invited', userId: p.userId, avatarUrl: p.avatarUrl }));
+  // Day-by-day binds to the live agenda draft in edit mode; otherwise the stored event.
+  const agendaItems = edit ? edit.agenda : (event.agenda ?? []);
 
   return (
     <View style={{ backgroundColor: BG }}>
@@ -274,19 +277,43 @@ export default function EventDetailV3Body({ event, goingCount = 0, goingNames = 
       {/* ═══ TYPE-SPECIFIC DETAILS ═══ */}
       <TypeBlock event={event} edit={edit} />
 
-      {/* ═══ DAY BY DAY ═══ */}
-      {Array.isArray(event.agenda) && event.agenda.length ? (
+      {/* ═══ DAY BY DAY ═══ (edit: title pencil → add/edit/remove days; title-only, each day
+          keeps its date/subtitle, committed via a narrow agenda PATCH) */}
+      {edit || agendaItems.length ? (
         <View style={styles.sec}>
-          <SectionLabel aside={`${event.agenda.length} ${event.agenda.length === 1 ? 'day' : 'days'}`}>Day by day</SectionLabel>
-          {event.agenda.map((a, i) => (
-            <View key={`ag-${i}`} style={styles.ag}>
-              <Text style={styles.agT}>DAY {i + 1}</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.agTitle}>{a.title}</Text>
-                {a.subtitle ? <Text style={styles.agSub}>{a.subtitle}</Text> : null}
+          <SectionLabel
+            aside={agendaItems.length ? `${agendaItems.length} ${agendaItems.length === 1 ? 'day' : 'days'}` : undefined}
+            onEdit={edit ? () => setEditAgenda((v) => !v) : undefined}
+          >Day by day</SectionLabel>
+          {edit && editAgenda ? (
+            <EditableList
+              items={edit.agenda.map((a) => a.title)}
+              onChangeAt={edit.setAgendaTitleAt}
+              onRemoveAt={edit.removeAgendaDayAt}
+              onAdd={edit.addAgendaDay}
+              onCommit={edit.commitAgenda}
+              addLabel="Add a day"
+              placeholder="What happens that day"
+              prefix="day"
+              itemTextStyle={styles.agTitle}
+              editing
+            />
+          ) : agendaItems.length ? (
+            agendaItems.map((a, i) => (
+              <View key={`ag-${i}`} style={styles.ag}>
+                <Text style={styles.agT}>DAY {i + 1}</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.agTitle}>{a.title}</Text>
+                  {a.subtitle ? <Text style={styles.agSub}>{a.subtitle}</Text> : null}
+                </View>
               </View>
-            </View>
-          ))}
+            ))
+          ) : edit ? (
+            <Pressable onPress={() => { setEditAgenda(true); edit.addAgendaDay(); }} style={styles.addFeat} accessibilityRole="button" accessibilityLabel="Add a day">
+              <Plus size={14} color={ORANGE} />
+              <Text style={styles.addFeatTxt}>Add a day</Text>
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
 

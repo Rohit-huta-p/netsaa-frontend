@@ -18,7 +18,7 @@ import { useComposerStoreV4 } from '@/components/events/composer/v4/useComposerS
 import {
   eventToForm, buildEventPayload, type LineupItemV4, type PersonV4, type ComposerFormV4, type MediaItemV4,
 } from '@/components/events/composer/v4/composerForm';
-import { eventService, type EventDoc } from '@/services/eventService';
+import { eventService, type EventDoc, type AgendaItem } from '@/services/eventService';
 import { eventKeys } from '@/hooks/useEvents';
 import { buildEventPatch } from './diffPayload';
 
@@ -67,9 +67,20 @@ export interface EventEditController {
   setPersonRoleAt: (i: number, v: string) => void;
   addPerson: () => void;
   removePersonAt: (i: number) => void;
+  /** Day-by-day (agenda): NOT a composer-form field — a local draft committed via its own
+   *  narrow `{ agenda }` PATCH (whitelisted, non-composer key → never buildComposerUpdate).
+   *  Held in hook state so the composer diff loop's refetch can't clobber an in-flight edit.
+   *  Title is editable; `date`/`subtitle`/`startsAt` are spread through untouched. */
+  agenda: AgendaItem[];
+  setAgendaTitleAt: (i: number, v: string) => void;
+  addAgendaDay: () => void;
+  removeAgendaDayAt: (i: number) => void;
+  /** Flush the agenda draft (title edits commit on blur, like a field). */
+  commitAgenda: () => void;
 }
 
 const DEBOUNCE_MS = 700;
+const DAY_MS = 86400000;
 
 /**
  * eventToForm + the fix-ups the edit surface needs on top of the composer's own mapper.
@@ -127,6 +138,12 @@ export function useEventEdit(id: string, event: EventDoc | undefined) {
 
   const [saveState, setSaveState] = useState<SaveState>('idle');
 
+  // Agenda is NOT in the composer form; keep an editable draft in hook state. A composer
+  // save's invalidate refetches `event`, which would otherwise overwrite an in-flight edit.
+  const [agenda, setAgendaState] = useState<AgendaItem[]>([]);
+  const agendaRef = useRef<AgendaItem[]>([]);
+  agendaRef.current = agenda;
+
   const baseRef = useRef<Record<string, any> | null>(null); // last-saved payload snapshot
   const baseFormRef = useRef<ComposerFormV4 | null>(null);  // last-saved FORM (4xx reverts from this — keeps spot _ids, unlike re-deriving from the payload)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -147,6 +164,7 @@ export function useEventEdit(id: string, event: EventDoc | undefined) {
       const form = useComposerStoreV4.getState().form;
       baseRef.current = buildEventPayload(form);
       baseFormRef.current = form;
+      setAgendaState(((event as any).agenda ?? []).map((a: AgendaItem) => ({ ...a })));
       setSaveState('idle');
     } else if (baseRef.current === null) {
       // Store already hydrated for this id but the base was lost (hook remount) —
@@ -227,6 +245,23 @@ export function useEventEdit(id: string, event: EventDoc | undefined) {
       });
   }, [id, qc]);
 
+  // Agenda commit — a narrow `{ agenda }` PATCH (whitelisted, non-composer key, so it takes
+  // the server's narrow update path, never buildComposerUpdate). Orthogonal to the form diff,
+  // so it never touches the base snapshot. Only valid days are sent: a half-added day (blank
+  // title) would trip the `title`/`date` required validators and 400 the whole PATCH, so it
+  // stays in the draft until it's named (same spirit as lineup/included). The detail cache is
+  // updated optimistically so the read-only "Day by day" render matches once edit mode exits.
+  const commitAgenda = useCallback((next: AgendaItem[]) => {
+    const clean = next.filter((a) => a.title.trim() && a.date);
+    const key = eventKeys.detail(id);
+    qc.setQueryData<EventDoc>(key, (old) => (old ? { ...old, agenda: clean } : old));
+    setSaveState('saving');
+    eventService
+      .update(id, { agenda: clean } as any)
+      .then(() => { setSaveState('saved'); qc.invalidateQueries({ queryKey: key }); })
+      .catch(() => setSaveState('error'));
+  }, [id, qc]);
+
   // Unmount: flush the pending edit, cancel the timer, then reset the shared store so
   // a later composer-create starts clean. The flush reads the form BEFORE reset and
   // fires fire-and-forget (the hook is unmounting), bailing unless it's still our event.
@@ -242,6 +277,15 @@ export function useEventEdit(id: string, event: EventDoc | undefined) {
             .catch(() => {});
         }
       }
+      // Flush a pending agenda edit too (title edits commit on blur, which may not fire if
+      // the surface unmounts first) — only when it differs from the cache (last commit).
+      const cachedAgenda = qc.getQueryData<EventDoc>(eventKeys.detail(id))?.agenda ?? [];
+      const draftAgenda = agendaRef.current.filter((a) => a.title.trim() && a.date);
+      if (JSON.stringify(cachedAgenda) !== JSON.stringify(draftAgenda)) {
+        eventService.update(id, { agenda: draftAgenda } as any)
+          .then(() => qc.invalidateQueries({ queryKey: eventKeys.detail(id) }))
+          .catch(() => {});
+      }
       useComposerStoreV4.getState().reset();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -251,6 +295,7 @@ export function useEventEdit(id: string, event: EventDoc | undefined) {
   // Multi-ticket (tiered) events fold to one spot in the form, so inline price editing
   // would overwrite the tiers — read the ORIGINAL event's spot count, not the form's.
   const priceEditable = (event?.spots?.length ?? 0) <= 1;
+  const startsAtISO = event?.startsAt;        // fallback date for the FIRST agenda day
   const controller = useMemo<EventEditController>(() => ({
     title: form.title,
     tagline: form.tagline ?? '',
@@ -284,7 +329,19 @@ export function useEventEdit(id: string, event: EventDoc | undefined) {
     setPersonRoleAt: (i, v) => { update('people', form.people.map((p, j) => (j === i ? { ...p, role: v } : p))); if (form.people[i]?.displayName.trim()) schedule(); },
     addPerson: () => { update('people', [...form.people, { displayName: '', role: '' }]); /* no save until it has a name */ },
     removePersonAt: (i) => { update('people', form.people.filter((_, j) => j !== i)); schedule(); },
-  }), [form, update, updateSpot, schedule, spotId, priceEditable]);
+    // ── Day-by-day (agenda) — local draft; title edits commit on blur, add/remove at once.
+    agenda,
+    setAgendaTitleAt: (i, v) => setAgendaState((prev) => prev.map((a, j) => (j === i ? { ...a, title: v } : a))),
+    addAgendaDay: () => setAgendaState((prev) => {
+      // A new day needs the required `date`: previous day + 1, or the event start for day 1.
+      const lastDate = prev[prev.length - 1]?.date;
+      const base = lastDate ? new Date(lastDate) : (startsAtISO ? new Date(startsAtISO) : new Date());
+      const ms = (isNaN(base.getTime()) ? Date.now() : base.getTime()) + (prev.length ? DAY_MS : 0);
+      return [...prev, { date: new Date(ms).toISOString(), title: '' }];
+    }), // no commit — a blank-title day is held in the draft until its title blur commits it
+    removeAgendaDayAt: (i) => { const next = agenda.filter((_, j) => j !== i); setAgendaState(next); commitAgenda(next); },
+    commitAgenda: () => commitAgenda(agendaRef.current),
+  }), [form, update, updateSpot, schedule, spotId, priceEditable, agenda, commitAgenda, startsAtISO]);
 
   // The host-only zone + focused sheets commit through this: they mutate the shared
   // composer store with the composer's own inputs, then `scheduleSave`.

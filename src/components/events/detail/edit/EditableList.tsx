@@ -24,8 +24,9 @@ interface Props {
   addLabel: string;
   placeholder?: string;
   itemTextStyle?: StyleProp<TextStyle>;
-  /** Prefix per row: a small index chip (Day-by-day) or a dot (What's-included). */
-  prefix?: 'dot' | 'index';
+  /** Prefix per row: a "DAY n" label (Day-by-day), a padded index chip (Line-up),
+   *  or a dot (What's-included). */
+  prefix?: 'dot' | 'index' | 'day';
   onCommit?: () => void;
   /** When false, rows render read-only (plain text); the section's title pencil flips this
    *  on so the rows go into edit mode and the add-row + removes appear. */
@@ -35,7 +36,7 @@ interface Props {
 interface RowProps {
   item: string;
   index: number;
-  prefix: 'dot' | 'index';
+  prefix: 'dot' | 'index' | 'day';
   placeholder?: string;
   itemTextStyle?: StyleProp<TextStyle>;
   onChangeText: (value: string) => void;
@@ -53,6 +54,8 @@ function EditableListRow({ item, index, prefix, placeholder, itemTextStyle, onCh
       <View style={styles.row}>
         {prefix === 'index' ? (
           <Text style={styles.idx}>{String(index + 1).padStart(2, '0')}</Text>
+        ) : prefix === 'day' ? (
+          <Text style={styles.day}>DAY {index + 1}</Text>
         ) : (
           <View style={styles.dot} />
         )}
@@ -93,6 +96,8 @@ export default function EditableList({
           <View key={`li-${i}`} style={styles.row}>
             {prefix === 'index' ? (
               <Text style={styles.idx}>{String(i + 1).padStart(2, '0')}</Text>
+            ) : prefix === 'day' ? (
+              <Text style={styles.day}>DAY {i + 1}</Text>
             ) : (
               <View style={styles.dot} />
             )}
@@ -129,6 +134,7 @@ const styles = StyleSheet.create({
   rowWrap: { position: 'relative' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: HAIR },
   idx: { fontFamily: 'SpaceMono-Bold', fontSize: 11, color: ORANGE, letterSpacing: 0.6, width: 26, paddingTop: 2 },
+  day: { fontFamily: 'SpaceMono-Bold', fontSize: 10, color: ORANGE, letterSpacing: 0.8, width: 42, paddingTop: 3 },
   dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: ORANGE, flexShrink: 0 },
   input: { flex: 1, padding: 0, fontFamily: 'Outfit-Regular', fontSize: 13.5, lineHeight: 20, color: '#F3EFE8' },
   del: { width: 24, height: 24, borderRadius: 7, borderWidth: 1, borderColor: HAIR, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },

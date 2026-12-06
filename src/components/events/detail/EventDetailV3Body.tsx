@@ -272,9 +272,20 @@ export default function EventDetailV3Body({ event, goingCount = 0, goingNames = 
         </View>
       ) : null}
 
-      {/* ═══ WHERE / ONLINE ═══ */}
+      {/* ═══ WHERE / ONLINE ═══ (label removed; edit pencil top-right → Date & location sheet) */}
       <View style={styles.sec}>
-        <SectionLabel>Where</SectionLabel>
+        {edit && onOpenHostSheet ? (
+          <View style={styles.whereHead}>
+            <Pressable
+              onPress={() => onOpenHostSheet('whenwhere')}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Edit location"
+            >
+              <Pencil size={11} color={ORANGE} strokeWidth={2} />
+            </Pressable>
+          </View>
+        ) : null}
         {online ? (
           <View style={styles.venue}>
             <Video size={16} color={T1} />
@@ -302,7 +313,7 @@ export default function EventDetailV3Body({ event, goingCount = 0, goingNames = 
             </View>
             {loc?.address || loc?.venueName ? (
               <Pressable
-                style={styles.dirBtn}
+                style={[styles.dirBtn, styles.dirBtnRight]}
                 onPress={() => Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(loc.address || loc.venueName || '')}`)}
               >
                 <Navigation size={13} color={ORANGE} />
@@ -584,6 +595,8 @@ const styles = StyleSheet.create({
   vName: { fontFamily: OUTFIT_SEMI, fontSize: 14.5, color: T0 },
   vSub: { fontFamily: OUTFIT, fontSize: 12.5, color: T2, lineHeight: 18, marginTop: 2 },
   dirBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: 'rgba(255,107,53,0.3)', borderRadius: 8 },
+  dirBtnRight: { alignSelf: 'flex-end' },
+  whereHead: { alignItems: 'flex-end', marginBottom: 6 },
   dirTxt: { fontFamily: OUTFIT_SEMI, fontSize: 12, color: ORANGE },
 
   kvV: { fontFamily: OUTFIT, fontSize: 13.5, color: T0, lineHeight: 20 },

@@ -7,7 +7,7 @@
  *
  * Reads only from EventDoc; "who's going" is passed in from the public roster.
  */
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { View, Text, Pressable, Linking, StyleSheet, ScrollView } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import {
@@ -68,11 +68,16 @@ const AVT_COLORS = ['#8a4a2a', '#46307a', '#2c5a4a', '#6a2a44', '#2a4a6a'];
 type FeatPerson = { name: string; role?: string; invited?: boolean; userId?: string; avatarUrl?: string };
 
 /* Small mono section label (E·9 uses labels, not divider lines). */
-function SectionLabel({ children, aside }: { children: string; aside?: string }) {
+function SectionLabel({ children, aside, onEdit }: { children: string; aside?: string; onEdit?: () => void }) {
   return (
     <View style={styles.slRow}>
       <Text style={styles.sl}>{children}</Text>
       {aside ? <Text style={styles.slAside}>{aside}</Text> : null}
+      {onEdit ? (
+        <Pressable onPress={onEdit} hitSlop={8} style={aside ? styles.slPenAfter : styles.slPen} accessibilityRole="button" accessibilityLabel="Edit section">
+          <Pencil size={11} color={ORANGE} strokeWidth={2} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -408,6 +413,8 @@ function PersonCard({ p, index, onOpenProfile }: { p: FeatPerson; index: number;
 
 /* ── Type-specific details (roles / slots / prizes / films / Bring-Get) ── */
 function TypeBlock({ event, edit }: { event: EventDoc; edit?: EventEditController | null }) {
+  const [editIncluded, setEditIncluded] = useState(false);
+  const [editLineup, setEditLineup] = useState(false);
   const c = event.eventConfig;
   const bring = event.bring?.items ?? [];
   const included = event.included ?? [];
@@ -459,7 +466,7 @@ function TypeBlock({ event, edit }: { event: EventDoc; edit?: EventEditControlle
       {/* What's included — inline-editable list (edit mode only). */}
       {edit ? (
         <View style={styles.sec}>
-          <SectionLabel>What's included</SectionLabel>
+          <SectionLabel onEdit={() => setEditIncluded((v) => !v)}>What's included</SectionLabel>
           <EditableList
             items={edit.included}
             onChangeAt={edit.setIncludedAt}
@@ -468,6 +475,7 @@ function TypeBlock({ event, edit }: { event: EventDoc; edit?: EventEditControlle
             addLabel="Add an item"
             placeholder="Something included"
             prefix="dot"
+            editing={editIncluded}
           />
         </View>
       ) : null}
@@ -488,7 +496,7 @@ function TypeBlock({ event, edit }: { event: EventDoc; edit?: EventEditControlle
 
       {edit ? (
         <View style={styles.sec}>
-          <SectionLabel>Line-up</SectionLabel>
+          <SectionLabel onEdit={() => setEditLineup((v) => !v)}>Line-up</SectionLabel>
           <EditableList
             items={edit.lineup.map((l) => l.title)}
             onChangeAt={edit.setLineupTitleAt}
@@ -498,6 +506,7 @@ function TypeBlock({ event, edit }: { event: EventDoc; edit?: EventEditControlle
             placeholder="What happens"
             prefix="index"
             itemTextStyle={styles.agTitle}
+            editing={editLineup}
           />
         </View>
       ) : lineup.length ? (
@@ -522,6 +531,8 @@ const styles = StyleSheet.create({
   slRow: { flexDirection: 'row', alignItems: 'baseline', marginBottom: 12 },
   sl: { fontFamily: MONO_BOLD, fontSize: 10, letterSpacing: 1.5, textTransform: 'uppercase', color: T3 },
   slAside: { marginLeft: 'auto', fontFamily: MONO, fontSize: 10, color: T3, letterSpacing: 0.6 },
+  slPen: { marginLeft: 'auto' },
+  slPenAfter: { marginLeft: 10 },
   sec: { paddingHorizontal: PAD, paddingTop: 26 },
 
   facts: { flexDirection: 'row', paddingHorizontal: PAD, paddingTop: 20 },

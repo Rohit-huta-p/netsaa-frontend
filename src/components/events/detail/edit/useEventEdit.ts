@@ -16,7 +16,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useComposerStoreV4 } from '@/components/events/composer/v4/useComposerStoreV4';
 import {
-  eventToForm, buildEventPayload, type LineupItemV4, type ComposerFormV4, type MediaItemV4,
+  eventToForm, buildEventPayload, type LineupItemV4, type PersonV4, type ComposerFormV4, type MediaItemV4,
 } from '@/components/events/composer/v4/composerForm';
 import { eventService, type EventDoc } from '@/services/eventService';
 import { eventKeys } from '@/hooks/useEvents';
@@ -50,6 +50,7 @@ export interface EventEditController {
   priceEditable: boolean;
   included: string[];
   lineup: LineupItemV4[];
+  people: PersonV4[];
   setTitle: (v: string) => void;
   setTagline: (v: string) => void;
   setAbout: (v: string) => void;
@@ -60,6 +61,12 @@ export interface EventEditController {
   setLineupTitleAt: (i: number, v: string) => void;
   addLineup: () => void;
   removeLineupAt: (i: number) => void;
+  /** Featuring (people): name + role edit each row, plus add/remove. `userId`/`avatarUrl`/
+   *  invite status are spread through untouched so a linked or joined performer survives. */
+  setPersonNameAt: (i: number, v: string) => void;
+  setPersonRoleAt: (i: number, v: string) => void;
+  addPerson: () => void;
+  removePersonAt: (i: number) => void;
 }
 
 const DEBOUNCE_MS = 700;
@@ -253,6 +260,7 @@ export function useEventEdit(id: string, event: EventDoc | undefined) {
     priceEditable,
     included: form.included,
     lineup: form.lineup,
+    people: form.people,
     // Title is the event's name — never PATCH it empty (the backend rejects it, and
     // clearing-to-retype would otherwise trigger a 4xx revert mid-edit).
     setTitle: (v) => { update('title', v); if (v.trim()) schedule(); },
@@ -269,6 +277,13 @@ export function useEventEdit(id: string, event: EventDoc | undefined) {
     setLineupTitleAt: (i, v) => { update('lineup', form.lineup.map((x, j) => (j === i ? { ...x, title: v } : x))); schedule(); },
     addLineup: () => { update('lineup', [...form.lineup, { title: '' }]); /* no save until it has a title */ },
     removeLineupAt: (i) => { update('lineup', form.lineup.filter((_, j) => j !== i)); schedule(); },
+    // Spread each person so userId / avatarUrl / inviteStatus survive a name/role edit.
+    setPersonNameAt: (i, v) => { update('people', form.people.map((p, j) => (j === i ? { ...p, displayName: v } : p))); if (v.trim()) schedule(); },
+    // Role saves only once the row has a name — a nameless row is dropped server-side
+    // (cleanPeople), so sending it would be a no-op the base would wrongly mark saved.
+    setPersonRoleAt: (i, v) => { update('people', form.people.map((p, j) => (j === i ? { ...p, role: v } : p))); if (form.people[i]?.displayName.trim()) schedule(); },
+    addPerson: () => { update('people', [...form.people, { displayName: '', role: '' }]); /* no save until it has a name */ },
+    removePersonAt: (i) => { update('people', form.people.filter((_, j) => j !== i)); schedule(); },
   }), [form, update, updateSpot, schedule, spotId, priceEditable]);
 
   // The host-only zone + focused sheets commit through this: they mutate the shared

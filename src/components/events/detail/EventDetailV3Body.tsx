@@ -20,6 +20,7 @@ import {
 } from '@/lib/eventDetailV3';
 import InlineEdit, { type InlineEditHandle } from './edit/InlineEdit';
 import EditableList from './edit/EditableList';
+import EditablePeopleList from './edit/EditablePeopleList';
 import type { EventEditController } from './edit/useEventEdit';
 import type { SheetKey } from './edit/HostOnlyZone';
 
@@ -84,6 +85,7 @@ function SectionLabel({ children, aside, onEdit }: { children: string; aside?: s
 
 export default function EventDetailV3Body({ event, goingCount = 0, goingNames = [], organizerId, onOpenProfile, media = [], onOpenMedia, edit, onOpenHostSheet }: Props) {
   const aboutRef = useRef<InlineEditHandle>(null);
+  const [editFeaturing, setEditFeaturing] = useState(false);
   const loc = event.location;
   const online = loc?.kind === 'online';
   const total = event.capacity?.total ?? 0;
@@ -98,7 +100,12 @@ export default function EventDetailV3Body({ event, goingCount = 0, goingNames = 
   const hostSub = (org?.organizationName && org?.name) || org?.role;
   const metaPills = metaParts(event);
   const tags = event.topicTags ?? [];
-  const featuring: FeatPerson[] = (event.people ?? []).map((p) => ({ name: p.displayName, role: p.role, invited: p.invite?.status === 'invited', userId: p.userId, avatarUrl: p.avatarUrl }));
+  // In edit mode bind to the live form (edit.people) so edits show instantly; otherwise
+  // the stored event. The two sources derive `invited` differently (form boolean vs the
+  // stored invite sub-doc).
+  const featuring: FeatPerson[] = edit
+    ? edit.people.map((p) => ({ name: p.displayName, role: p.role, invited: !!p.invited, userId: p.userId, avatarUrl: p.avatarUrl }))
+    : (event.people ?? []).map((p) => ({ name: p.displayName, role: p.role, invited: p.invite?.status === 'invited', userId: p.userId, avatarUrl: p.avatarUrl }));
 
   return (
     <View style={{ backgroundColor: BG }}>
@@ -221,19 +228,34 @@ export default function EventDetailV3Body({ event, goingCount = 0, goingNames = 
         </View>
       ) : null}
 
-      {/* ═══ LED BY ═══ (empty → hidden) */}
-      {featuring.length ? (
+      {/* ═══ LED BY ═══ (empty → hidden; in edit mode shown so the host can add people).
+          The title pencil flips the cards into name/role rows + remove + add — the cards
+          stay the "preview", so view renders byte-identically. */}
+      {edit || featuring.length ? (
         <View style={styles.sec}>
-          <SectionLabel>{featuringLabel(event)}</SectionLabel>
-          {featuring.length === 1 ? (
+          <SectionLabel onEdit={edit ? () => setEditFeaturing((v) => !v) : undefined}>{featuringLabel(event)}</SectionLabel>
+          {edit && editFeaturing ? (
+            <EditablePeopleList
+              people={edit.people}
+              onChangeName={edit.setPersonNameAt}
+              onChangeRole={edit.setPersonRoleAt}
+              onRemove={edit.removePersonAt}
+              onAdd={edit.addPerson}
+            />
+          ) : featuring.length === 1 ? (
             <PersonRow p={featuring[0]} index={0} onOpenProfile={onOpenProfile} />
-          ) : (
+          ) : featuring.length ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.ppl}>
               {featuring.map((p, i) => (
                 <PersonCard key={`feat-${i}`} p={p} index={i} onOpenProfile={onOpenProfile} />
               ))}
             </ScrollView>
-          )}
+          ) : edit ? (
+            <Pressable onPress={() => { setEditFeaturing(true); edit.addPerson(); }} style={styles.addFeat} accessibilityRole="button" accessibilityLabel="Add a performer">
+              <UserPlus size={14} color={ORANGE} />
+              <Text style={styles.addFeatTxt}>Add a performer</Text>
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
 
@@ -602,6 +624,8 @@ const styles = StyleSheet.create({
   followTxt: { fontFamily: OUTFIT_SEMI, fontSize: 12, color: T0 },
 
   ppl: { gap: 16, paddingTop: 2, paddingRight: PAD },
+  addFeat: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, height: 40, borderWidth: 1, borderStyle: 'dashed', borderColor: HAIR2, borderRadius: 11, marginTop: 4 },
+  addFeatTxt: { fontFamily: OUTFIT_SEMI, fontSize: 13, color: ORANGE },
   pcard: { width: 100, alignItems: 'center' },
   pcName: { fontFamily: OUTFIT_SEMI, fontSize: 12.5, color: T0, textAlign: 'center' },
   pcRole: { fontFamily: OUTFIT, fontSize: 10.5, color: T2, textAlign: 'center', marginTop: 2 },

@@ -7,7 +7,7 @@
  * field is just its text + a small pencil. Purely presentational; saving is the caller's
  * (debounced) job via `onChangeText`.
  */
-import { useRef, useState } from 'react';
+import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet, Platform, type TextStyle, type StyleProp } from 'react-native';
 import { Pencil } from 'lucide-react-native';
 import EditFocusGlow from './EditFocusGlow';
@@ -32,12 +32,19 @@ interface Props {
   accessibilityLabel?: string;
   /** Fired on blur so the caller can flush a pending save immediately. */
   onCommit?: () => void;
+  /** Hide the built-in pencil — the caller supplies its own affordance (e.g. a pencil at
+   *  the end of the section title) and focuses the field via the exposed ref. */
+  hidePencil?: boolean;
 }
 
-export default function InlineEdit({
-  value, onChangeText, textStyle, placeholder, multiline, autoGrow, onHero, accessibilityLabel, onCommit,
-}: Props) {
+/** Imperative handle so a caller can focus the field (e.g. from a title-row pencil). */
+export type InlineEditHandle = { focus: () => void };
+
+const InlineEdit = forwardRef<InlineEditHandle, Props>(function InlineEdit({
+  value, onChangeText, textStyle, placeholder, multiline, autoGrow, onHero, accessibilityLabel, onCommit, hidePencil,
+}: Props, fwdRef) {
   const ref = useRef<TextInput>(null);
+  useImperativeHandle(fwdRef, () => ({ focus: () => ref.current?.focus() }), []);
   const [focused, setFocused] = useState(false);
   const { selection, caretToEnd, onSelectionChange } = useCaretToEnd(value);
   // Multiline inputs don't auto-grow on web (RN clips to the initial height), so track
@@ -82,19 +89,23 @@ export default function InlineEdit({
             {field}
           </View>
         ) : field}
-        <Pressable
-          onPress={() => ref.current?.focus()}
-          hitSlop={8}
-          style={styles.pen}
-          accessibilityRole="button"
-          accessibilityLabel={accessibilityLabel ? `Edit ${accessibilityLabel}` : 'Edit'}
-        >
-          <Pencil size={11} color={penColor} strokeWidth={2} />
-        </Pressable>
+        {hidePencil ? null : (
+          <Pressable
+            onPress={() => ref.current?.focus()}
+            hitSlop={8}
+            style={styles.pen}
+            accessibilityRole="button"
+            accessibilityLabel={accessibilityLabel ? `Edit ${accessibilityLabel}` : 'Edit'}
+          >
+            <Pencil size={11} color={penColor} strokeWidth={2} />
+          </Pressable>
+        )}
       </View>
     </View>
   );
-}
+});
+
+export default InlineEdit;
 
 const styles = StyleSheet.create({
   // Zero-size wrapper: edit mode must sit EXACTLY where the read-only text sits (no added

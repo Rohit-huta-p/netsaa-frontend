@@ -7,6 +7,7 @@
  *
  * Reads only from EventDoc; "who's going" is passed in from the public roster.
  */
+import { useRef } from 'react';
 import { View, Text, Pressable, Linking, StyleSheet, ScrollView } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import {
@@ -17,7 +18,7 @@ import type { MediaViewerItem } from '@/components/profile/MediaViewer';
 import {
   metaParts, dateRange, timeLine, initials, featuringLabel, EVENT_TYPE_LABEL,
 } from '@/lib/eventDetailV3';
-import InlineEdit from './edit/InlineEdit';
+import InlineEdit, { type InlineEditHandle } from './edit/InlineEdit';
 import EditableList from './edit/EditableList';
 import type { EventEditController } from './edit/useEventEdit';
 import type { SheetKey } from './edit/HostOnlyZone';
@@ -77,6 +78,7 @@ function SectionLabel({ children, aside }: { children: string; aside?: string })
 }
 
 export default function EventDetailV3Body({ event, goingCount = 0, goingNames = [], organizerId, onOpenProfile, media = [], onOpenMedia, edit, onOpenHostSheet }: Props) {
+  const aboutRef = useRef<InlineEditHandle>(null);
   const loc = event.location;
   const online = loc?.kind === 'online';
   const total = event.capacity?.total ?? 0;
@@ -122,14 +124,23 @@ export default function EventDetailV3Body({ event, goingCount = 0, goingNames = 
           host can add it) */}
       {edit || event.about ? (
         <View style={styles.sec}>
-          <Text style={styles.aboutH}>About this {(EVENT_TYPE_LABEL[event.eventType ?? ''] || 'event').toLowerCase()}</Text>
+          <View style={styles.aboutHeadRow}>
+            <Text style={styles.aboutH}>About this {(EVENT_TYPE_LABEL[event.eventType ?? ''] || 'event').toLowerCase()}</Text>
+            {edit ? (
+              <Pressable onPress={() => aboutRef.current?.focus()} hitSlop={8} accessibilityRole="button" accessibilityLabel="Edit about">
+                <Pencil size={13} color={ORANGE} strokeWidth={2} />
+              </Pressable>
+            ) : null}
+          </View>
           {edit ? (
             <InlineEdit
+              ref={aboutRef}
               value={edit.about}
               onChangeText={edit.setAbout}
               textStyle={styles.p}
               placeholder="Describe your event — what happens, who it's for, why come."
               multiline
+              hidePencil
               accessibilityLabel="about"
             />
           ) : (
@@ -547,7 +558,8 @@ const styles = StyleSheet.create({
   tag: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, borderWidth: 1, borderColor: HAIR2, backgroundColor: SURFACE },
   tagText: { fontFamily: OUTFIT_MED, fontSize: 10, color: T1 },
 
-  aboutH: { fontFamily: SERIF, fontSize: 20, color: T0, letterSpacing: -0.2, marginBottom: 10 },
+  aboutHeadRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+  aboutH: { fontFamily: SERIF, fontSize: 20, color: T0, letterSpacing: -0.2 },
   p: { fontFamily: OUTFIT, fontSize: 14.5, lineHeight: 24, color: T1 },
 
   /* Getting-in (price) — edit mode only: a read-only display that taps through to the

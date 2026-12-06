@@ -116,7 +116,7 @@ const HostOnlyZone = forwardRef<HostOnlyZoneHandle, { host: HostEditController; 
   return (
     <View style={s.zone}>
       <View style={s.head}>
-        <View style={s.lockIc}><EyeOff size={15} color={C.dim} /></View>
+        <View style={s.lockIc}><EyeOff size={15} color="#FF6B35" /></View>
         <View style={{ flex: 1 }}>
           <Text style={s.headT}>Only you see this</Text>
           <Text style={s.headS}>The rest of the event form — not shown to attendees</Text>
@@ -266,10 +266,10 @@ function SheetRow({ icon: Icon, label, value, onPress }: {
 }
 
 const s = StyleSheet.create({
-  zone: { marginHorizontal: 20, marginTop: 18, backgroundColor: C.sheet, borderWidth: 1, borderColor: C.border, borderRadius: R.xl, padding: 6, paddingTop: 14 },
+  zone: { marginHorizontal: 18, marginTop: 22, backgroundColor: 'rgba(255,107,53,0.03)', borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(255,107,53,0.30)', borderRadius: 18, padding: 6, paddingTop: 14, overflow: 'hidden' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 10, marginBottom: 12 },
-  lockIc: { width: 30, height: 30, borderRadius: 15, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' },
-  headT: { fontFamily: F.semibold, fontSize: 14, color: C.t2, letterSpacing: -0.2 },
+  lockIc: { width: 30, height: 30, borderRadius: 9, backgroundColor: 'rgba(255,107,53,0.14)', alignItems: 'center', justifyContent: 'center' },
+  headT: { fontFamily: F.mono, fontSize: 10, color: '#FF6B35', letterSpacing: 1.4, textTransform: 'uppercase' },
   headS: { fontFamily: F.body, fontSize: 11.5, color: C.dim, marginTop: 2, lineHeight: 15 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, borderRadius: R.lg, paddingHorizontal: 13, paddingVertical: 13, marginBottom: 6 },
   rowIc: { width: 30, height: 30, borderRadius: 9, backgroundColor: C.card2, alignItems: 'center', justifyContent: 'center' },

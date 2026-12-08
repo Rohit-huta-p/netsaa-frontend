@@ -13,6 +13,7 @@
 
 import React, { useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { ChevronLeft } from 'lucide-react-native';
 import GuardrailPanel from '../guardrails/GuardrailPanel';
 import {
   runHardChecks,
@@ -54,6 +55,12 @@ export interface Page5Props {
   hirerName?: string;
   /** Jump to a step (1-indexed) when the hirer taps a required fix. */
   onNavigateToPage?: (page: number) => void;
+  /**
+   * Go back one step (to "Describe & terms"). Renders a "Back" button in the
+   * action row so the Review step keeps a step-back affordance now that the
+   * header "Exit" leaves the whole flow. Omitted in isolation tests → hidden.
+   */
+  onBack?: () => void;
 }
 
 export default function Page5SafetyReview({
@@ -64,6 +71,7 @@ export default function Page5SafetyReview({
   onPublish,
   hirerName,
   onNavigateToPage,
+  onBack,
 }: Page5Props) {
   const { issues, hardCount } = useMemo(() => {
     const all = [
@@ -179,6 +187,18 @@ export default function Page5SafetyReview({
       </View>
 
       <View style={styles.actionRow}>
+        {onBack && (
+          <TouchableOpacity
+            style={styles.backBtn}
+            onPress={onBack}
+            disabled={isLoading}
+            accessibilityRole="button"
+            accessibilityLabel="Back a step"
+          >
+            <ChevronLeft size={16} color="#A1A1AA" />
+            <Text style={styles.backBtnLabel}>Back</Text>
+          </TouchableOpacity>
+        )}
         <TouchableOpacity
           style={[styles.actionBtn, styles.draftBtn]}
           onPress={onDraft}
@@ -302,6 +322,19 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   actionRow: { flexDirection: 'row', gap: 10, marginTop: 16 },
+  // Content-hug "Back" — stretches to the row height (Save draft / Publish).
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#2A2A33',
+    backgroundColor: 'transparent',
+  },
+  backBtnLabel: { fontFamily: 'Outfit-SemiBold', fontSize: 14, color: '#A1A1AA' },
   actionBtn: {
     flex: 1,
     paddingVertical: 14,

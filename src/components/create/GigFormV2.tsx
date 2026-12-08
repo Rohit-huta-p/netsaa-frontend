@@ -34,7 +34,7 @@ import {
   Alert,
   useWindowDimensions,
 } from 'react-native';
-import { ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, Home } from 'lucide-react-native';
 import dayjs from 'dayjs';
 import { useCreateGig, useUpdateGig, useGig } from '@/hooks/useGigs';
 import useAuthStore from '@/stores/authStore';
@@ -403,6 +403,15 @@ const GigFormV2 = React.forwardRef<GigFormHandle, GigFormV2Props>(
       return true;
     }, [page]);
 
+    // The header "Exit" always leaves the whole flow (leave-confirm sheet),
+    // regardless of step. Step-back lives in the footer "Back" (steps 2–5),
+    // the Review step's own Back (step 6), and the mini-dot rail. Android
+    // hardware back keeps the step-back-then-exit `handleBack` above.
+    const handleExit = useCallback(() => {
+      if (isNavigatingAway.current) return;
+      setLeaveVisible(true);
+    }, []);
+
     React.useImperativeHandle(ref, () => ({ handleBack }));
 
     const doSubmit = async (isDraft: boolean) => {
@@ -476,16 +485,17 @@ const GigFormV2 = React.forwardRef<GigFormHandle, GigFormV2Props>(
             animated progress fill beneath. */}
         <View style={styles.header}>
           <View style={styles.stepRow}>
-            {/* Back is always in this row, next to the step title. On step 1 it
-                exits the create flow (leave-confirm); on later steps it goes back
-                a step. */}
+            {/* "Exit" always leaves the whole flow (leave-confirm sheet).
+                Going back a step is the footer "Back" (steps 2–5), the Review
+                step's own Back (step 6), and the mini-dot rail. */}
             <TouchableOpacity
-              onPress={handleBack}
-              style={styles.backChip}
+              onPress={handleExit}
+              style={styles.exitChip}
               accessibilityRole="button"
-              accessibilityLabel={page > 1 ? 'Back a step' : 'Exit'}
+              accessibilityLabel="Exit"
             >
-              <ChevronLeft size={20} color={TEXT.icon} />
+              <Home size={15} color={TEXT.icon} />
+              <Text style={styles.exitLabel}>Exit</Text>
             </TouchableOpacity>
             <View style={styles.stepTitleWrap}>
               <Text style={styles.stepTitle} numberOfLines={1}>
@@ -593,6 +603,7 @@ const GigFormV2 = React.forwardRef<GigFormHandle, GigFormV2Props>(
                 isLoading={isLoading}
                 onDraft={() => doSubmit(true)}
                 onPublish={() => doSubmit(false)}
+                onBack={() => setPage(5)}
                 onNavigateToPage={setPage}
                 hirerName={
                   (currentUser as any)?.organizationName ||
@@ -604,10 +615,23 @@ const GigFormV2 = React.forwardRef<GigFormHandle, GigFormV2Props>(
           </Animated.View>
         </ScrollView>
 
-        {/* Footer — content-hug "Next act" (neutral surface + orange arrow),
-            pinned to the bottom. Page 6 has its own Draft/Publish. */}
+        {/* Footer — a content-hug "Back" (steps 2–5) on the left and the
+            content-hug "Next act" (neutral surface + orange arrow) on the
+            right, pinned to the bottom. Page 6 (Review) renders its own
+            Back + Draft + Publish inside the review body. */}
         {page < TOTAL_PAGES && (
           <View style={styles.footer}>
+            {page > 1 && (
+              <TouchableOpacity
+                onPress={() => setPage(page - 1)}
+                style={styles.backAct}
+                accessibilityRole="button"
+                accessibilityLabel="Back a step"
+              >
+                <ChevronLeft size={16} color={TEXT.secondary} />
+                <Text style={styles.backActLabel}>Back</Text>
+              </TouchableOpacity>
+            )}
             <View style={{ flex: 1 }} />
             <TouchableOpacity
               onPress={() => setPage(page + 1)}
@@ -654,15 +678,23 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 12,
   },
-  backChip: {
-    width: 36,
-    height: 36,
+  // "Exit" pill (home icon + label) — always leaves the flow.
+  exitChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 34,
+    paddingHorizontal: 12,
     borderRadius: RADIUS.control,
     backgroundColor: SURFACE.chip,
     borderWidth: 1,
     borderColor: BORDER.default,
-    alignItems: 'center',
-    justifyContent: 'center',
+  },
+  exitLabel: {
+    fontFamily: FONT.semibold,
+    fontSize: 13,
+    color: TEXT.icon,
+    letterSpacing: -0.2,
   },
   stepTitleWrap: { flex: 1 },
   stepTitle: { fontFamily: FONT.serif, fontSize: 16, color: TEXT.value, letterSpacing: -0.3 },
@@ -697,6 +729,7 @@ const styles = StyleSheet.create({
     right: 0,
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 10,
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 20,
@@ -704,7 +737,20 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: BORDER.separator,
   },
+  // Content-hug "Back" (steps 2–5) — transparent, mirrors the Event composer.
+  backAct: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: RADIUS.nextAct,
+    borderWidth: 1,
+    borderColor: BORDER.muted,
+  },
+  backActLabel: { fontFamily: FONT.semibold, fontSize: 14, color: TEXT.secondary, letterSpacing: -0.2 },
   nextAct: {
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -716,7 +762,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: BORDER.muted,
   },
-  nextActLabel: { fontFamily: FONT.semibold, fontSize: 14, color: TEXT.label, letterSpacing: -0.2 },
+  nextActLabel: { flexShrink: 1, fontFamily: FONT.semibold, fontSize: 14, color: TEXT.label, letterSpacing: -0.2 },
   nextArrow: {
     width: 28,
     height: 28,

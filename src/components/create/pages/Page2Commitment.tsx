@@ -248,9 +248,9 @@ const styles = StyleSheet.create({
   locLabelText: { fontFamily: 'Outfit-SemiBold', fontSize: 15, color: '#F0F0F2', letterSpacing: -0.2 },
   req: { color: '#FF6B35', fontFamily: 'Outfit-SemiBold', fontSize: 15 },
   locCard: {
-    backgroundColor: '#0B0B0F',
+    backgroundColor: '#212129',
     borderWidth: 1,
-    borderColor: '#262630',
+    borderColor: 'rgba(255,255,255,0.08)',
     borderRadius: 13,
     overflow: 'hidden',
   },
@@ -268,7 +268,7 @@ const styles = StyleSheet.create({
   // ── state picker sheet ──
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'flex-end' },
   sheet: {
-    backgroundColor: '#0F0F14',
+    backgroundColor: '#1C1C23',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingHorizontal: 20,

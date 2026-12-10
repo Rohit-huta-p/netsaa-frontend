@@ -84,7 +84,7 @@ export default function CreateListing() {
     useStepBackGuard(handleBack);
 
     return (
-        <SafeAreaView style={styles.container}>
+        <SafeAreaView style={[styles.container, activeTab === "gig" && styles.containerGig]}>
             {/* Header — hidden on the gig create flow: GigFormV2 renders its own
                 back button + step title ("The gig" / "Step 1 of 6"). Shown for
                 the event composer and for gig edit mode. */}
@@ -131,6 +131,10 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: "#000000",
+    },
+    // Gig create flow is the A·Minimal #121216 surface; event composer keeps its own.
+    containerGig: {
+        backgroundColor: "#121216",
     },
     headerRow: {
         flexDirection: "row",

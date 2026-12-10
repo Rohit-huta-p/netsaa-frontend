@@ -251,7 +251,7 @@ export default function VisualBlock({ value, onChange, sliderWidth, eventFunctio
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#0F0F12', borderRadius: 16, padding: 20, borderWidth: 1, borderColor: '#1F1F23', marginVertical: 8, gap: 16 },
+  card: { backgroundColor: '#1C1C23', borderRadius: 16, padding: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', marginVertical: 8, gap: 16 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headerLabel: { fontFamily: 'Outfit-SemiBold', fontSize: 14, color: '#22D3EE', textTransform: 'uppercase', letterSpacing: 0.5 },
   suggestRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
@@ -269,9 +269,9 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 14,
     borderRadius: 10,
-    backgroundColor: '#101016',
+    backgroundColor: '#212129',
     borderWidth: 1,
-    borderColor: '#262630',
+    borderColor: 'rgba(255,255,255,0.08)',
   },
   expChipActive: { backgroundColor: '#FF6B35', borderColor: '#FF6B35' },
   expChipText: { fontFamily: 'Outfit-SemiBold', fontSize: 13, color: '#D0D0D9' },
@@ -279,5 +279,5 @@ const styles = StyleSheet.create({
   expandRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6 },
   expandLabel: { fontFamily: 'Outfit-SemiBold', fontSize: 13, color: '#D4D4D8' },
   nudgeText: { fontFamily: 'Outfit-Regular', fontSize: 11, color: '#71717A', marginTop: -8, marginLeft: 22, lineHeight: 16 },
-  physicalBlock: { backgroundColor: '#18181C', borderRadius: 12, padding: 14, gap: 12, borderLeftWidth: 3, borderLeftColor: '#22D3EE' },
+  physicalBlock: { backgroundColor: '#17171C', borderRadius: 12, padding: 14, gap: 12, borderLeftWidth: 3, borderLeftColor: '#22D3EE' },
 });

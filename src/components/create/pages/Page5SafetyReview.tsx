@@ -13,6 +13,7 @@
 
 import React, { useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { ArrowRight } from 'lucide-react-native';
 import GuardrailPanel from '../guardrails/GuardrailPanel';
 import {
   runHardChecks,
@@ -106,7 +107,14 @@ export default function Page5SafetyReview({
 
   return (
     <View style={styles.container}>
-      <Text style={styles.sectionLabel}>Safety checks</Text>
+      {/* Preview first — the artist-side view of the gig. */}
+      <Text style={styles.sectionLabel}>Preview · what artists see</Text>
+      <View style={styles.previewFrame}>
+        <GigDetails gig={previewGig} preview />
+      </View>
+
+      {/* Readiness checklist — seal + passed rows + blocker/tip rows. */}
+      <Text style={styles.sectionLabel}>Ready to publish</Text>
       <GuardrailPanel issues={issues} onIssuePress={handleIssuePress} />
 
       {/* CONTRACTS-DISABLED: Phase 4D contract preview hidden until the
@@ -173,23 +181,10 @@ export default function Page5SafetyReview({
       </View>
       */}
 
-      <Text style={styles.sectionLabel}>Preview (artist side)</Text>
-      <View style={styles.previewFrame}>
-        <GigDetails gig={previewGig} preview />
-      </View>
-
-      <View style={styles.actionRow}>
+      {/* Footer — Publish hero on top, Save-draft link beneath (column). */}
+      <View style={styles.footerPub}>
         <TouchableOpacity
-          style={[styles.actionBtn, styles.draftBtn]}
-          onPress={onDraft}
-          disabled={isLoading}
-          accessibilityRole="button"
-          accessibilityLabel="Save draft"
-        >
-          <Text style={styles.draftLabel}>Save draft</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.actionBtn, styles.publishBtn, !canPublish && styles.publishBtnDisabled]}
+          style={[styles.pubBtn, !canPublish && styles.pubBtnDisabled]}
           onPress={canPublish ? onPublish : undefined}
           disabled={!canPublish || isLoading}
           accessibilityRole="button"
@@ -199,8 +194,20 @@ export default function Page5SafetyReview({
           {isLoading ? (
             <ActivityIndicator color="#fff" />
           ) : (
-            <Text style={styles.publishLabel}>Publish</Text>
+            <>
+              <Text style={styles.pubLabel}>Publish gig</Text>
+              <ArrowRight size={17} color="#FFFFFF" />
+            </>
           )}
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.draftLinkBtn}
+          onPress={onDraft}
+          disabled={isLoading}
+          accessibilityRole="button"
+          accessibilityLabel="Save draft"
+        >
+          <Text style={styles.draftLink}>Save as draft</Text>
         </TouchableOpacity>
       </View>
       {!canPublish && (
@@ -221,11 +228,11 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   previewFrame: {
-    backgroundColor: '#0A0A0E',
+    backgroundColor: '#0A0A0E', // deliberate darker artist-preview frame (mockup .previewCard)
     borderRadius: 16,
     padding: 0,
     borderWidth: 1,
-    borderColor: '#1F1F23',
+    borderColor: 'rgba(255,255,255,0.08)',
     overflow: 'hidden',
     minHeight: 300,
   },
@@ -301,24 +308,26 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
   },
-  actionRow: { flexDirection: 'row', gap: 10, marginTop: 16 },
-  actionBtn: {
-    flex: 1,
-    paddingVertical: 14,
-    borderRadius: 12,
+  // Step 6 footer — Publish hero + Save-draft link, stacked (mockup .footerPub).
+  footerPub: { marginTop: 18 },
+  pubBtn: {
+    height: 52,
+    borderRadius: 14,
+    backgroundColor: '#FF6B35',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 9,
+    shadowColor: '#FF6B35',
+    shadowOpacity: 0.22,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
   },
-  draftBtn: { backgroundColor: '#27272A' },
-  draftLabel: { fontFamily: 'Outfit-SemiBold', fontSize: 14, color: '#FAFAFA' },
-  publishBtn: { backgroundColor: '#FF6B35' },
-  publishBtnDisabled: { backgroundColor: '#52525B', opacity: 0.6 },
-  publishLabel: {
-    fontFamily: 'Outfit-Black',
-    fontSize: 14,
-    color: '#FFFFFF',
-    letterSpacing: 0.5,
-  },
+  pubBtnDisabled: { backgroundColor: '#52525B', opacity: 0.6, shadowOpacity: 0, elevation: 0 },
+  pubLabel: { fontFamily: 'Outfit-Black', fontSize: 15, color: '#FFFFFF', letterSpacing: 0.3 },
+  draftLinkBtn: { paddingVertical: 13, alignItems: 'center' },
+  draftLink: { fontFamily: 'Outfit-SemiBold', fontSize: 13.5, color: '#B6B6C0' },
   blockText: {
     fontFamily: 'Outfit-Regular',
     fontSize: 12,

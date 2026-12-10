@@ -316,12 +316,14 @@ const styles = StyleSheet.create({
   // floating over the Estimated-total card (does not push the layout).
   unitScrim: { position: 'absolute', top: -1000, bottom: -1000, left: -1000, right: -1000, zIndex: 40 },
   unitMenu: {
-    // Pill-width per the locked mockup (.uMenuAbs width:100% of the selector):
-    // left+right:0 sizes the overlay to the selector, no onLayout needed.
+    // Right-aligned to the selector with a min-width floor: pill-width (the
+    // mockup's exact .uMenuAbs) is too narrow for the longest option and wraps
+    // "Per performer" onto two lines. 176px keeps every row on one line; a
+    // deliberate, minimal deviation from the mockup's width.
     position: 'absolute',
     top: '100%',
-    left: 0,
     right: 0,
+    minWidth: 176,
     marginTop: 6,
     backgroundColor: '#1C1C23',
     borderWidth: 1,

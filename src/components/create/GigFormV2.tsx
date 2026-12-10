@@ -623,6 +623,7 @@ const styles = StyleSheet.create({
     right: 0,
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 10,
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 20,
@@ -633,6 +634,7 @@ const styles = StyleSheet.create({
   nextAct: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 1,
     gap: 10,
     paddingVertical: 11,
     paddingLeft: 18,
@@ -642,7 +644,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: BORDER.muted,
   },
-  nextActLabel: { fontFamily: FONT.semibold, fontSize: 14, color: TEXT.label, letterSpacing: -0.2 },
+  nextActLabel: { fontFamily: FONT.semibold, fontSize: 14, color: TEXT.label, letterSpacing: -0.2, flexShrink: 1 },
   nextArrow: {
     width: 28,
     height: 28,

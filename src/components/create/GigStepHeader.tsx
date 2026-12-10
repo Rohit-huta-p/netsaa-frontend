@@ -74,12 +74,17 @@ export default function GigStepHeader({
   const tabLayouts = useRef<Record<number, { x: number; w: number }>>({});
   const underlineX = useRef(new Animated.Value(0)).current;
   const underlineW = useRef(new Animated.Value(0)).current;
-  const seated = useRef(false); // first placement is instant; later moves animate
+  const seated = useRef(false); // true once the underline has really been placed
 
+  // Returns true only when it actually placed the underline (the active tab's
+  // geometry is known). On mount the tabs haven't laid out yet, so the effect's
+  // first call no-ops and the onLayout handlers below do the real first seat.
+  // The scrollTo is best-effort and re-runs from onStripLayout once the
+  // viewport width is known.
   const placeUnderline = useCallback(
-    (animated: boolean) => {
+    (animated: boolean): boolean => {
       const l = tabLayouts.current[page];
-      if (!l) return;
+      if (!l) return false;
       const duration = animated ? 240 : 0;
       Animated.timing(underlineX, {
         toValue: l.x,
@@ -97,27 +102,29 @@ export default function GigStepHeader({
         const target = Math.max(0, l.x + l.w / 2 - stripWidth.current / 2);
         scrollRef.current?.scrollTo({ x: target, animated });
       }
+      return true;
     },
     [page, underlineX, underlineW],
   );
 
-  // Re-centre when the step changes (animated after the first seat).
+  // Re-centre when the step changes. Mark "seated" only once a placement
+  // succeeds, so a mount-time no-op doesn't lock out the onLayout seat.
   useEffect(() => {
-    placeUnderline(seated.current);
-    seated.current = true;
+    if (placeUnderline(seated.current)) seated.current = true;
   }, [page, placeUnderline]);
 
   const onStripLayout = (e: LayoutChangeEvent) => {
     stripWidth.current = e.nativeEvent.layout.width;
-    // If the active tab was measured before the strip, centre it now.
-    if (!seated.current) placeUnderline(false);
+    // Viewport width is now known — place + scroll the active tab (re-scrolls
+    // if it was placed before the width arrived).
+    if (placeUnderline(seated.current)) seated.current = true;
   };
 
   const onTabLayout = (stepNo: number) => (e: LayoutChangeEvent) => {
     const { x, width } = e.nativeEvent.layout;
     tabLayouts.current[stepNo] = { x, w: width };
     // Seat the underline the moment the active tab's geometry first arrives.
-    if (stepNo === page && !seated.current) placeUnderline(false);
+    if (stepNo === page && placeUnderline(seated.current)) seated.current = true;
   };
 
   return (

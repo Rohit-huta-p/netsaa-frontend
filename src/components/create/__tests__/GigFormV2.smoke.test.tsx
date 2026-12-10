@@ -59,7 +59,7 @@ describe('GigFormV2 (orchestrator smoke)', () => {
       <GigFormV2 onPublish={jest.fn()} onCancel={jest.fn()} />
     );
 
-    // First mini-dot is rendered (accessibility label from the step rail).
+    // First step tab is rendered (accessibility label from the header tab bar).
     expect(getByLabelText(/Go to step 1: Gig/i)).toBeTruthy();
     // Page1Identity title input placeholder is present → page 1 actually
     // rendered inside the orchestrator's ScrollView.

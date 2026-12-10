@@ -5,10 +5,16 @@ import GuardrailPanel from '../GuardrailPanel';
 import type { GuardrailIssue } from '../checks';
 
 describe('GuardrailPanel (readiness checklist)', () => {
-  it('shows "All clear" with passed rows when there are no issues', () => {
-    const { getByText } = render(<GuardrailPanel issues={[]} />);
+  it('shows "All clear" with the caller-supplied passed rows when there are no issues', () => {
+    const { getByText } = render(
+      <GuardrailPanel
+        issues={[]}
+        passed={['No safety or legal flags', 'Pay shown upfront', 'Description looks complete']}
+      />
+    );
     expect(getByText('All clear')).toBeTruthy();
     expect(getByText('No safety or legal flags')).toBeTruthy();
+    expect(getByText('3 checks passed')).toBeTruthy();
   });
 
   it('surfaces blocker + tip messages with a fixes-needed summary', () => {
@@ -17,7 +23,9 @@ describe('GuardrailPanel (readiness checklist)', () => {
       { id: 'TBD_PAY', severity: 'soft', message: 'TBD pay discouraged.' },
       { id: 'LOW_PAY_TRANSPARENCY', severity: 'trust', message: 'Low pay transparency.' },
     ];
-    const { getByText } = render(<GuardrailPanel issues={issues} />);
+    const { getByText } = render(
+      <GuardrailPanel issues={issues} passed={['Description looks complete']} />
+    );
     expect(getByText('1 fix needed')).toBeTruthy();
     expect(getByText('Nudity required.')).toBeTruthy();
     expect(getByText('TBD pay discouraged.')).toBeTruthy();

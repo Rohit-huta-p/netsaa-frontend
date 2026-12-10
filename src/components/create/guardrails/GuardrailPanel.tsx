@@ -15,6 +15,13 @@ import type { GuardrailIssue } from './checks';
 
 export interface GuardrailPanelProps {
   issues: GuardrailIssue[];
+  /**
+   * Standing readiness dimensions that passed — computed by the caller from the
+   * actual form state (NOT inferred from issue fields), rendered as green rows.
+   * Keeping this in the caller avoids claiming e.g. "Pay shown upfront" just
+   * because no issue happened to carry a `compensation` field.
+   */
+  passed?: string[];
   /** Jump to the step owning `field`. Only issues with a `field` are tappable. */
   onIssuePress?: (issue: GuardrailIssue) => void;
 }
@@ -23,16 +30,9 @@ const GREEN = '#34D399';
 const AMBER = '#F59E0B';
 const RED = '#EF4444';
 
-export default function GuardrailPanel({ issues, onIssuePress }: GuardrailPanelProps) {
+export default function GuardrailPanel({ issues, passed = [], onIssuePress }: GuardrailPanelProps) {
   const blockers = issues.filter((i) => i.severity === 'hard');
   const tips = issues.filter((i) => i.severity !== 'hard'); // soft + trust
-
-  // Standing readiness dimensions — shown as green "passed" rows when no issue
-  // touches them (mirrors the mockup's three green rows).
-  const passed: string[] = [];
-  if (blockers.length === 0) passed.push('No safety or legal flags');
-  if (!issues.some((i) => i.field?.startsWith('compensation'))) passed.push('Pay shown upfront');
-  if (!issues.some((i) => i.field?.startsWith('description'))) passed.push('Description looks complete');
 
   const clear = blockers.length === 0;
   const title = clear ? 'All clear' : `${blockers.length} ${blockers.length === 1 ? 'fix' : 'fixes'} needed`;

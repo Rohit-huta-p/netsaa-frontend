@@ -66,13 +66,41 @@ export default function Page5SafetyReview({
   hirerName,
   onNavigateToPage,
 }: Page5Props) {
-  const { issues, hardCount } = useMemo(() => {
+  const { issues, hardCount, passed } = useMemo(() => {
     const all = [
       ...runHardChecks(formState),
       ...runSoftChecks(formState),
       ...runTrustSignals(formState),
     ];
-    return { issues: all, hardCount: all.filter((i) => i.severity === 'hard').length };
+
+    // Green "passed" rows are derived from the ACTUAL form state, not from the
+    // absence of an issue field — so we never claim a dimension cleared when it
+    // hasn't (e.g. "Pay shown upfront" must not show while pay is TBD).
+    const SAFETY_IDS = new Set([
+      'MODEL_NUDITY_REQUIRED',
+      'UNPAID_NUDITY',
+      'UNDERAGE_ADULT',
+      'PRIVATE_VENUE',
+    ]);
+    const amt = (v: unknown) => {
+      const n = parseFloat(String(v ?? ''));
+      return Number.isFinite(n) ? n : 0;
+    };
+    const comp = formState.compensation;
+    const payShown =
+      comp?.structure !== 'tbd' && (amt(comp?.amount) > 0 || amt(comp?.minAmount) > 0);
+    const descOk = !!formState.description && formState.description.trim().length > 0;
+
+    const passedRows: string[] = [];
+    if (!all.some((i) => SAFETY_IDS.has(i.id))) passedRows.push('No safety or legal flags');
+    if (payShown) passedRows.push('Pay shown upfront');
+    if (descOk) passedRows.push('Description looks complete');
+
+    return {
+      issues: all,
+      hardCount: all.filter((i) => i.severity === 'hard').length,
+      passed: passedRows,
+    };
   }, [formState]);
 
   const canPublish = hardCount === 0;
@@ -115,7 +143,7 @@ export default function Page5SafetyReview({
 
       {/* Readiness checklist — seal + passed rows + blocker/tip rows. */}
       <Text style={styles.sectionLabel}>Ready to publish</Text>
-      <GuardrailPanel issues={issues} onIssuePress={handleIssuePress} />
+      <GuardrailPanel issues={issues} passed={passed} onIssuePress={handleIssuePress} />
 
       {/* CONTRACTS-DISABLED: Phase 4D contract preview hidden until the
           contract artifact is restored. Block + handler retained below

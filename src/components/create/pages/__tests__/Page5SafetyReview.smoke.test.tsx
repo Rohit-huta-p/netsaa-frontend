@@ -71,6 +71,74 @@ describe('Page5SafetyReview', () => {
     expect(getByText(/Resolve required fixes/i)).toBeTruthy();
   });
 
+  it('does not render "Pay shown upfront" when pay is TBD', () => {
+    const { queryByText, getByText } = render(
+      <Page5SafetyReview
+        formState={{
+          title: 'Test gig',
+          artistTypes: ['Singer'],
+          eventFunction: 'Sangeet',
+          description: 'A simple test description.',
+          location: { city: 'Pune' },
+          schedule: { startDate: new Date('2027-03-15').toISOString() },
+          compensation: { structure: 'tbd' },
+        }}
+        previewGig={{}}
+        isLoading={false}
+        onDraft={jest.fn()}
+        onPublish={jest.fn()}
+      />
+    );
+    // Pay is undisclosed → the green "passed" row must NOT appear…
+    expect(queryByText('Pay shown upfront')).toBeNull();
+    // …and the TBD soft nudge surfaces as a tip instead.
+    expect(getByText(/no pay disclosed/i)).toBeTruthy();
+  });
+
+  it('renders "Pay shown upfront" for a fixed amount', () => {
+    const { getByText } = render(
+      <Page5SafetyReview
+        formState={{
+          title: 'Test gig',
+          artistTypes: ['Singer'],
+          eventFunction: 'Sangeet',
+          description: 'A simple test description.',
+          location: { city: 'Pune' },
+          schedule: { startDate: new Date('2027-03-15').toISOString() },
+          // Shape GigFormV2 hands Page5: buildBackendPayload emits numeric
+          // compensation.amount/minAmount; structure is the UI-only flag.
+          compensation: { structure: 'fixed', amount: 50000 },
+        }}
+        previewGig={{}}
+        isLoading={false}
+        onDraft={jest.fn()}
+        onPublish={jest.fn()}
+      />
+    );
+    expect(getByText('Pay shown upfront')).toBeTruthy();
+  });
+
+  it('renders "Pay shown upfront" for a range minimum', () => {
+    const { getByText } = render(
+      <Page5SafetyReview
+        formState={{
+          title: 'Test gig',
+          artistTypes: ['Singer'],
+          eventFunction: 'Sangeet',
+          description: 'A simple test description.',
+          location: { city: 'Pune' },
+          schedule: { startDate: new Date('2027-03-15').toISOString() },
+          compensation: { structure: 'range', minAmount: 50000 },
+        }}
+        previewGig={{}}
+        isLoading={false}
+        onDraft={jest.fn()}
+        onPublish={jest.fn()}
+      />
+    );
+    expect(getByText('Pay shown upfront')).toBeTruthy();
+  });
+
   // CONTRACTS-DISABLED: Phase 4D contract preview is hidden until the
   // contract artifact is restored. Tests skipped (not deleted) so they
   // re-activate cleanly when gating reverts.

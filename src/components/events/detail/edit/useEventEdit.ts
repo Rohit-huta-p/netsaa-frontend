@@ -20,6 +20,7 @@ import {
 } from '@/components/events/composer/v4/composerForm';
 import { eventService, type EventDoc, type AgendaItem } from '@/services/eventService';
 import { eventKeys } from '@/hooks/useEvents';
+import { presetFor } from '@/components/events/composer/v4/eventTypePresets';
 import { buildEventPatch } from './diffPayload';
 
 export type SaveState = 'idle' | 'saving' | 'saved' | 'error';
@@ -61,11 +62,14 @@ export interface EventEditController {
   setLineupTitleAt: (i: number, v: string) => void;
   addLineup: () => void;
   removeLineupAt: (i: number) => void;
-  /** Featuring (people): name + role edit each row, plus add/remove. `userId`/`avatarUrl`/
-   *  invite status are spread through untouched so a linked or joined performer survives. */
-  setPersonNameAt: (i: number, v: string) => void;
-  setPersonRoleAt: (i: number, v: string) => void;
-  addPerson: () => void;
+  /** Featuring (people): the host edits the line-up in the Featuring sheet — pick someone
+   *  on NETSA (→ userId, no invite) or add a plain name and invite them (✈ → invited). New
+   *  people take the event-type preset's role. `userId`/`avatarUrl`/inviteStatus are spread
+   *  through untouched so a linked or joined performer survives the round-trip. */
+  peopleRole: string;
+  addPersonPicked: (p: { userId: string; displayName: string; avatarUrl?: string }) => void;
+  addPersonPlain: (name: string) => void;
+  markInvitedAt: (i: number) => void;
   removePersonAt: (i: number) => void;
   /** Day-by-day (agenda): NOT a composer-form field — a local draft committed via its own
    *  narrow `{ agenda }` PATCH (whitelisted, non-composer key → never buildComposerUpdate).
@@ -322,12 +326,24 @@ export function useEventEdit(id: string, event: EventDoc | undefined) {
     setLineupTitleAt: (i, v) => { update('lineup', form.lineup.map((x, j) => (j === i ? { ...x, title: v } : x))); schedule(); },
     addLineup: () => { update('lineup', [...form.lineup, { title: '' }]); /* no save until it has a title */ },
     removeLineupAt: (i) => { update('lineup', form.lineup.filter((_, j) => j !== i)); schedule(); },
-    // Spread each person so userId / avatarUrl / inviteStatus survive a name/role edit.
-    setPersonNameAt: (i, v) => { update('people', form.people.map((p, j) => (j === i ? { ...p, displayName: v } : p))); if (v.trim()) schedule(); },
-    // Role saves only once the row has a name — a nameless row is dropped server-side
-    // (cleanPeople), so sending it would be a no-op the base would wrongly mark saved.
-    setPersonRoleAt: (i, v) => { update('people', form.people.map((p, j) => (j === i ? { ...p, role: v } : p))); if (form.people[i]?.displayName.trim()) schedule(); },
-    addPerson: () => { update('people', [...form.people, { displayName: '', role: '' }]); /* no save until it has a name */ },
+    // Featuring — edited in the sheet, not inline. Each add is a complete, valid person
+    // (it has a name), so it saves straight away. Existing people are spread so a linked
+    // (userId/avatarUrl) or joined/invited performer survives the round-trip untouched.
+    peopleRole: presetFor(form.eventType).peopleRole,
+    addPersonPicked: (p) => {
+      if (!p.userId || form.people.some((x) => x.userId === p.userId)) return;
+      update('people', [...form.people, { userId: p.userId, displayName: p.displayName, avatarUrl: p.avatarUrl, role: presetFor(form.eventType).peopleRole, invited: false }]);
+      schedule();
+    },
+    // A typed name not on NETSA is a plain person, not yet invited — the host sends the
+    // invite from the sheet's ✈ (→ markInvitedAt), which flips invited=true.
+    addPersonPlain: (name) => {
+      const n = name.trim();
+      if (!n) return;
+      update('people', [...form.people, { displayName: n, role: presetFor(form.eventType).peopleRole, invited: false }]);
+      schedule();
+    },
+    markInvitedAt: (i) => { update('people', form.people.map((p, j) => (j === i ? { ...p, invited: true } : p))); schedule(); },
     removePersonAt: (i) => { update('people', form.people.filter((_, j) => j !== i)); schedule(); },
     // ── Day-by-day (agenda) — local draft; title edits commit on blur, add/remove at once.
     agenda,

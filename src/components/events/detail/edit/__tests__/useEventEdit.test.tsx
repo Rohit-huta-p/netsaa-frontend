@@ -243,26 +243,43 @@ describe('useEventEdit', () => {
 
   // ── Featuring (people) ──
 
-  it('editing a performer sends { people } and preserves a JOINED performer', async () => {
+  it('adding a performer sends { people } and preserves a JOINED performer', async () => {
     const ev = { ...baseEvent(), people: [
       { displayName: 'Joined Jo', role: 'dancer', invite: { status: 'joined' } },
-      { displayName: 'Lead', role: 'lead' },
     ] };
     const { result } = renderHook(() => useEventEdit('evt-1', ev as any), { wrapper });
-    act(() => result.current.controller.setPersonRoleAt(1, 'co-lead')); // edit the OTHER performer
+    act(() => result.current.controller.addPersonPicked({ userId: 'u-new', displayName: 'Nova' }));
     await flush();
     const [, body] = mockUpdate.mock.calls[0];
-    expect(body.people[1]).toMatchObject({ displayName: 'Lead', role: 'co-lead' });
+    expect(body.people[1]).toMatchObject({ displayName: 'Nova' });
     // the joined performer must NOT be flattened to a plain person by the round-trip
     expect(body.people[0].invite).toEqual({ status: 'joined' });
   });
 
-  it('adding a blank performer does not fire a save until it has a name', async () => {
+  it('addPersonPlain ignores an empty name and does not save', async () => {
     const { result } = renderHook(() => useEventEdit('evt-1', baseEvent() as any), { wrapper });
-    act(() => result.current.controller.addPerson());
-    act(() => result.current.controller.setPersonRoleAt(0, 'lead')); // role typed, still no name
+    act(() => result.current.controller.addPersonPlain('   '));
     await flush();
     expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it('addPersonPlain adds a named guest and saves { people }', async () => {
+    const { result } = renderHook(() => useEventEdit('evt-1', baseEvent() as any), { wrapper });
+    act(() => result.current.controller.addPersonPlain('Ravi Prasad'));
+    await flush();
+    const [, body] = mockUpdate.mock.calls[0];
+    expect(body.people.some((p: any) => p.displayName === 'Ravi Prasad')).toBe(true);
+  });
+
+  it('markInvitedAt persists as invite:{status:"invited"} so the "Invited" pill survives reload', async () => {
+    const ev = { ...baseEvent(), people: [{ displayName: 'Ravi', role: 'Host' }] };
+    const { result } = renderHook(() => useEventEdit('evt-1', ev as any), { wrapper });
+    act(() => result.current.controller.markInvitedAt(0));
+    await flush();
+    const [, body] = mockUpdate.mock.calls[0];
+    // invited is NOT its own payload field — it round-trips through invite.status, which
+    // eventToForm reads back as invited:true (→ the sheet re-shows "Invited" on reload).
+    expect(body.people[0].invite).toEqual({ status: 'invited' });
   });
 
   // ── Day-by-day (agenda) — narrow { agenda } PATCH, held off the composer form ──

@@ -20,7 +20,7 @@ import {
 } from '@/lib/eventDetailV3';
 import InlineEdit, { type InlineEditHandle } from './edit/InlineEdit';
 import EditableList from './edit/EditableList';
-import EditablePeopleList from './edit/EditablePeopleList';
+import FeaturingSheet from './edit/FeaturingSheet';
 import type { EventEditController } from './edit/useEventEdit';
 import type { SheetKey } from './edit/HostOnlyZone';
 
@@ -85,7 +85,7 @@ function SectionLabel({ children, aside, onEdit }: { children: string; aside?: s
 
 export default function EventDetailV3Body({ event, goingCount = 0, goingNames = [], organizerId, onOpenProfile, media = [], onOpenMedia, edit, onOpenHostSheet }: Props) {
   const aboutRef = useRef<InlineEditHandle>(null);
-  const [editFeaturing, setEditFeaturing] = useState(false);
+  const [featSheet, setFeatSheet] = useState(false);
   const [editAgenda, setEditAgenda] = useState(false);
   const loc = event.location;
   const online = loc?.kind === 'online';
@@ -236,25 +236,18 @@ export default function EventDetailV3Body({ event, goingCount = 0, goingNames = 
           stay the "preview", so view renders byte-identically. */}
       {edit || featuring.length ? (
         <View style={styles.sec}>
-          <SectionLabel onEdit={edit ? () => setEditFeaturing((v) => !v) : undefined}>{featuringLabel(event)}</SectionLabel>
-          {edit && editFeaturing ? (
-            <EditablePeopleList
-              people={edit.people}
-              onChangeName={edit.setPersonNameAt}
-              onChangeRole={edit.setPersonRoleAt}
-              onRemove={edit.removePersonAt}
-              onAdd={edit.addPerson}
-            />
-          ) : featuring.length === 1 ? (
-            <PersonRow p={featuring[0]} index={0} onOpenProfile={onOpenProfile} />
+          <SectionLabel>{featuringLabel(event)}</SectionLabel>
+          {featuring.length === 1 ? (
+            <PersonRow p={featuring[0]} index={0} onOpenProfile={onOpenProfile} onEdit={edit ? () => setFeatSheet(true) : undefined} />
           ) : featuring.length ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.ppl}>
               {featuring.map((p, i) => (
-                <PersonCard key={`feat-${i}`} p={p} index={i} onOpenProfile={onOpenProfile} />
+                <PersonCard key={`feat-${i}`} p={p} index={i} onOpenProfile={onOpenProfile} onEdit={edit ? () => setFeatSheet(true) : undefined} />
               ))}
             </ScrollView>
-          ) : edit ? (
-            <Pressable onPress={() => { setEditFeaturing(true); edit.addPerson(); }} style={styles.addFeat} accessibilityRole="button" accessibilityLabel="Add a performer">
+          ) : null}
+          {edit ? (
+            <Pressable onPress={() => setFeatSheet(true)} style={[styles.addFeat, featuring.length ? { marginTop: 14 } : null]} accessibilityRole="button" accessibilityLabel="Add a performer">
               <UserPlus size={14} color={ORANGE} />
               <Text style={styles.addFeatTxt}>Add a performer</Text>
             </Pressable>
@@ -388,6 +381,20 @@ export default function EventDetailV3Body({ event, goingCount = 0, goingNames = 
           </View>
         )}
       </View>
+
+      {/* Featuring editor — opened by a performer card's pencil or "Add a performer". */}
+      {edit ? (
+        <FeaturingSheet
+          visible={featSheet}
+          people={edit.people}
+          roleLabel={edit.peopleRole}
+          onAddPicked={edit.addPersonPicked}
+          onAddPlain={edit.addPersonPlain}
+          onMarkInvited={edit.markInvitedAt}
+          onRemove={edit.removePersonAt}
+          onClose={() => setFeatSheet(false)}
+        />
+      ) : null}
     </View>
   );
 }
@@ -412,22 +419,36 @@ function Fact({ label, value, sub, unit, last, onEdit }: { label: string; value:
   );
 }
 
-/* ── Led-by: single-artist row ── */
-function PersonRow({ p, index, onOpenProfile }: { p: FeatPerson; index: number; onOpenProfile?: (id?: string) => void }) {
+/* ── edit-only corner pencil badge on a performer avatar ── */
+function FeatPen({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={8} style={styles.featPen} accessibilityRole="button" accessibilityLabel="Edit featuring">
+      <Pencil size={12} color={ORANGE} strokeWidth={2} />
+    </Pressable>
+  );
+}
+
+/* ── Led-by: single-artist row (on-NETSA → avatar + role + Follow; guest → dashed + "Not
+   on NETSA yet"). `onEdit` (edit mode) adds the corner pencil → Featuring sheet. ── */
+function PersonRow({ p, index, onOpenProfile, onEdit }: { p: FeatPerson; index: number; onOpenProfile?: (id?: string) => void; onEdit?: () => void }) {
+  const onNetsa = !!p.userId;
   return (
     <View style={styles.pr}>
-      {p.avatarUrl && !p.invited ? (
-        <ExpoImage source={{ uri: p.avatarUrl }} style={styles.avt} />
-      ) : (
-        <View style={[styles.avt, p.invited ? styles.avtPlain : { backgroundColor: AVT_COLORS[index % 5] }, { alignItems: 'center', justifyContent: 'center' }]}>
-          <Text style={[styles.avtTxt, p.invited && { color: T2 }]}>{initials(p.name)}</Text>
-        </View>
-      )}
+      <View style={styles.avtWrap}>
+        {p.avatarUrl && onNetsa ? (
+          <ExpoImage source={{ uri: p.avatarUrl }} style={styles.avt} />
+        ) : (
+          <View style={[styles.avt, onNetsa ? { backgroundColor: AVT_COLORS[index % 5] } : styles.avtPlain, { alignItems: 'center', justifyContent: 'center' }]}>
+            <Text style={[styles.avtTxt, !onNetsa && { color: T2 }]}>{initials(p.name)}</Text>
+          </View>
+        )}
+        {onEdit ? <FeatPen onPress={onEdit} /> : null}
+      </View>
       <View style={styles.pn}>
         <Text style={styles.pnName} numberOfLines={1}>{p.name}</Text>
-        <Text style={styles.pnSub} numberOfLines={1}>{p.invited ? 'Not on NETSA yet' : (p.role || '')}</Text>
+        <Text style={styles.pnSub} numberOfLines={1}>{onNetsa ? (p.role || '') : 'Not on NETSA yet'}</Text>
       </View>
-      {!p.invited ? (
+      {onNetsa ? (
         <Pressable style={styles.followChip} onPress={() => onOpenProfile?.(p.userId)} accessibilityRole="button">
           <UserPlus size={13} color={T0} />
           <Text style={styles.followTxt}>Follow</Text>
@@ -437,20 +458,25 @@ function PersonRow({ p, index, onOpenProfile }: { p: FeatPerson; index: number; 
   );
 }
 
-/* ── Led-by: multi-artist card (borderless, small) ── */
-function PersonCard({ p, index, onOpenProfile }: { p: FeatPerson; index: number; onOpenProfile?: (id?: string) => void }) {
+/* ── Led-by: multi-artist card (borderless, small). On-NETSA → avatar + role + Follow;
+   guest → dashed + "Invited". `onEdit` adds the corner pencil → Featuring sheet. ── */
+function PersonCard({ p, index, onOpenProfile, onEdit }: { p: FeatPerson; index: number; onOpenProfile?: (id?: string) => void; onEdit?: () => void }) {
+  const onNetsa = !!p.userId;
   return (
     <View style={styles.pcard}>
-      {p.avatarUrl && !p.invited ? (
-        <ExpoImage source={{ uri: p.avatarUrl }} style={styles.avtBig} />
-      ) : (
-        <View style={[styles.avtBig, p.invited ? styles.avtPlain : { backgroundColor: AVT_COLORS[index % 5] }, { alignItems: 'center', justifyContent: 'center' }]}>
-          <Text style={[styles.avtTxtBig, p.invited && { color: T2 }]}>{initials(p.name)}</Text>
-        </View>
-      )}
+      <View style={styles.avtWrap}>
+        {p.avatarUrl && onNetsa ? (
+          <ExpoImage source={{ uri: p.avatarUrl }} style={styles.avtBig} />
+        ) : (
+          <View style={[styles.avtBig, onNetsa ? { backgroundColor: AVT_COLORS[index % 5] } : styles.avtPlain, { alignItems: 'center', justifyContent: 'center' }]}>
+            <Text style={[styles.avtTxtBig, !onNetsa && { color: T2 }]}>{initials(p.name)}</Text>
+          </View>
+        )}
+        {onEdit ? <FeatPen onPress={onEdit} /> : null}
+      </View>
       <Text style={styles.pcName} numberOfLines={1}>{p.name}</Text>
-      <Text style={styles.pcRole} numberOfLines={1}>{p.invited ? 'Invited' : (p.role || '')}</Text>
-      {!p.invited ? (
+      <Text style={styles.pcRole} numberOfLines={1}>{onNetsa ? (p.role || '') : (p.invited ? 'Invited' : 'Not on NETSA yet')}</Text>
+      {onNetsa ? (
         <Pressable style={styles.followChipSm} onPress={() => onOpenProfile?.(p.userId)} accessibilityRole="button">
           <UserPlus size={11} color={T0} />
           <Text style={styles.followTxtSm}>Follow</Text>
@@ -642,6 +668,8 @@ const styles = StyleSheet.create({
   avt: { width: 42, height: 42, borderRadius: 21, overflow: 'hidden' },
   avtBig: { width: 50, height: 50, borderRadius: 25, overflow: 'hidden', marginBottom: 6 },
   avtPlain: { backgroundColor: 'transparent', borderWidth: 1, borderColor: T3, borderStyle: 'dashed' },
+  avtWrap: { position: 'relative' },
+  featPen: { position: 'absolute', top: -5, right: -5, width: 22, height: 22, borderRadius: 11, backgroundColor: BG, borderWidth: 1, borderColor: 'rgba(255,107,53,0.30)', alignItems: 'center', justifyContent: 'center' },
   avtTxt: { fontFamily: OUTFIT_BOLD, fontSize: 14, color: '#fff' },
   avtTxtBig: { fontFamily: OUTFIT_BOLD, fontSize: 15, color: '#fff' },
   pn: { flex: 1, minWidth: 0 },
@@ -650,7 +678,7 @@ const styles = StyleSheet.create({
   followChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, borderWidth: 1, borderColor: HAIR2, backgroundColor: SURFACE },
   followTxt: { fontFamily: OUTFIT_SEMI, fontSize: 12, color: T0 },
 
-  ppl: { gap: 16, paddingTop: 2, paddingRight: PAD },
+  ppl: { gap: 16, paddingTop: 7, paddingBottom: 2, paddingRight: PAD },
   addFeat: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, height: 40, borderWidth: 1, borderStyle: 'dashed', borderColor: HAIR2, borderRadius: 11, marginTop: 4 },
   addFeatTxt: { fontFamily: OUTFIT_SEMI, fontSize: 13, color: ORANGE },
   pcard: { width: 100, alignItems: 'center' },

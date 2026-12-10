@@ -296,10 +296,12 @@ const styles = StyleSheet.create({
     height: 52,
   },
   currency: { fontFamily: 'Outfit-Medium', fontSize: 17, color: '#71717A' },
-  amountInput: { flex: 1, color: '#FFFFFF', fontFamily: 'Outfit-Regular', fontSize: 14, paddingVertical: 0 },
+  // minWidth:0 lets the inputs shrink below their content so the inline unit
+  // (flexShrink:0 below) always keeps its place in the shared Range well.
+  amountInput: { flex: 1, minWidth: 0, color: '#FFFFFF', fontFamily: 'Outfit-Regular', fontSize: 14, paddingVertical: 0 },
   rngDash: { color: '#52525B', fontSize: 15, paddingHorizontal: 1 },
   // inline, divider-separated unit selector (fills the well height)
-  selWrap: { alignSelf: 'stretch', justifyContent: 'center', position: 'relative' },
+  selWrap: { alignSelf: 'stretch', justifyContent: 'center', position: 'relative', flexShrink: 0 },
   unit: {
     flexDirection: 'row',
     alignItems: 'center',

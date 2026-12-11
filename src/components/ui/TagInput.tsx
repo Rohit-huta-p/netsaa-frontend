@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, TextInput, TouchableOpacity, TextInputProps } from 'react-native';
 import { X } from 'lucide-react-native';
 
@@ -14,6 +14,7 @@ export const TagInput: React.FC<TagInputProps> = ({
     onChangeTags,
     placeholder,
     error,
+    onBlur,
     ...props
 }) => {
     const [inputValue, setInputValue] = useState('');
@@ -40,10 +41,9 @@ export const TagInput: React.FC<TagInputProps> = ({
     };
 
     const onChangeText = (text: string) => {
-        if (text.endsWith(',') || text.endsWith(' ')) {
-            // If user types a comma or space (optional, maybe just comma), add the tag
-            // Let's stick to comma for explicit separation, or maybe space if clear. 
-            // The prompt mentioned "Enter key or comma".
+        // Commit on comma ONLY — not space — so multi-word tags like
+        // "Classical dance" can be typed. Return and blur also commit.
+        if (text.endsWith(',')) {
             const newTag = text.slice(0, -1);
             if (newTag.trim()) {
                 handleAddTag(newTag);
@@ -58,6 +58,28 @@ export const TagInput: React.FC<TagInputProps> = ({
     const onSubmitEditing = () => {
         handleAddTag(inputValue);
     };
+
+    // Commit a typed-but-unsubmitted tag on blur so moving to the next field
+    // or step never silently drops what the user typed. The handler type is
+    // derived from TextInputProps so `e` matches RN's own blur-event type.
+    const handleBlur: NonNullable<TextInputProps['onBlur']> = (e) => {
+        handleAddTag(inputValue);
+        onBlur?.(e);
+    };
+
+    // Flush a typed-but-unsubmitted tag when the field unmounts — e.g. the gig
+    // wizard advances to the next step. The form ScrollView uses
+    // keyboardShouldPersistTaps="handled", so tapping "Next" does NOT blur the
+    // input and onBlur wouldn't fire; without this the half-typed tag is lost.
+    const latest = useRef({ inputValue, tags, onChangeTags });
+    latest.current = { inputValue, tags, onChangeTags };
+    useEffect(() => () => {
+        const { inputValue: v, tags: t, onChangeTags: commit } = latest.current;
+        const trimmed = v.trim();
+        if (!trimmed) return;
+        if (t.some((x) => x.toLowerCase() === trimmed.toLowerCase())) return;
+        commit([...t, trimmed].join(', '));
+    }, []);
 
     return (
         <View className="gap-3">
@@ -81,6 +103,7 @@ export const TagInput: React.FC<TagInputProps> = ({
                     value={inputValue}
                     onChangeText={onChangeText}
                     onSubmitEditing={onSubmitEditing}
+                    onBlur={handleBlur}
                     submitBehavior="submit"
                     returnKeyType="done"
                     {...props}

@@ -130,8 +130,13 @@ function normalizeGig(g: any): PostRow {
     // shapes used startsAt/gigDate/dates.start). createdAt is only a last resort
     // so the card shows the gig date, never the post date.
     date: readDate(g.schedule?.startDate ?? g.startsAt ?? g.gigDate ?? g.dates?.start ?? g.createdAt),
-    applicants: g.stats?.applicationsCount ?? 0,
-    views: g.stats?.viewsCount ?? 0,
+    // GigStats subdoc fields are `applications` / `views` (see gigs-service
+    // models/GigStats.ts) — NOT applicationsCount/viewsCount. Reading the wrong
+    // names made every CL applicant count read 0 (focus card stuck "ALL CLEAR",
+    // PostDial never rendered). getOrganizerGigs attaches the full stats object
+    // (gigController.ts getOrganizerGigs → `stats: stats.toObject()`).
+    applicants: g.stats?.applications ?? 0,
+    views: g.stats?.views ?? 0,
     // Discussion signals (gig-service organizer list payload). Undefined until that ships.
     discussionCount: g.discussionCount,
     waitingCount: g.waitingCount,

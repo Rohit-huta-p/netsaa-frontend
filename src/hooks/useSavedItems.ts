@@ -134,6 +134,9 @@ const transformSavedGig = (savedGig: any): SavedItem => {
         imageGradient: GIG_GRADIENTS[key] || GIG_GRADIENTS.default,
         icon: GIG_ICONS[key] || GIG_ICONS.default,
         status: savedGig.status,
+        // getSavedGigs populates compensation on gigDetails — surface the pay
+        // fact so the saved row doesn't fall back to a misleading "Free".
+        payRupees: typeof gig.compensation?.amount === 'number' ? gig.compensation.amount : null,
     };
 };
 

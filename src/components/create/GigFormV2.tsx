@@ -48,6 +48,7 @@ import { LeaveGigModal } from './LeaveGigModal';
 import type { GigFormHandle } from './GigFormTypes';
 import { SURFACE, BORDER, ACCENT, TEXT, FONT, RADIUS } from '@/constants/formTokens';
 import { toCalendarInstant } from '@/lib/deadline';
+import GigStepHeader from './GigStepHeader';
 
 const TOTAL_PAGES = 6;
 // Short labels for the mini-dot rail.
@@ -472,61 +473,17 @@ const GigFormV2 = React.forwardRef<GigFormHandle, GigFormV2Props>(
 
     return (
       <View style={styles.root}>
-        {/* Compact step header — back · title · mini dots, with a thin
-            animated progress fill beneath. */}
-        <View style={styles.header}>
-          <View style={styles.stepRow}>
-            {/* Back is always in this row, next to the step title. On step 1 it
-                exits the create flow (leave-confirm); on later steps it goes back
-                a step. */}
-            <TouchableOpacity
-              onPress={handleBack}
-              style={styles.backChip}
-              accessibilityRole="button"
-              accessibilityLabel={page > 1 ? 'Back a step' : 'Exit'}
-            >
-              <ChevronLeft size={20} color={TEXT.icon} />
-            </TouchableOpacity>
-            <View style={styles.stepTitleWrap}>
-              <Text style={styles.stepTitle} numberOfLines={1}>
-                {STEP_TITLES[page - 1]}
-              </Text>
-              <Text style={styles.stepMeta}>Step {page} of {TOTAL_PAGES}</Text>
-            </View>
-            <View style={styles.miniDots}>
-              {PAGE_LABELS.map((lbl, i) => (
-                <TouchableOpacity
-                  key={lbl}
-                  onPress={() => setPage(i + 1)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Go to step ${i + 1}: ${lbl}`}
-                  hitSlop={{ top: 8, bottom: 8, left: 3, right: 3 }}
-                >
-                  <View
-                    style={[
-                      styles.miniDot,
-                      page === i + 1 && styles.miniDotActive,
-                      page > i + 1 && styles.miniDotDone,
-                    ]}
-                  />
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-          <View style={styles.progressTrack}>
-            <Animated.View
-              style={[
-                styles.progressFill,
-                {
-                  width: progressAnim.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: ['0%', '100%'],
-                  }),
-                },
-              ]}
-            />
-          </View>
-        </View>
+        {/* Step header — Dashboard (leave) · progress line · underline step
+            tabs. Behaviour stays a stepper: tapping a tab jumps to that step. */}
+        <GigStepHeader
+          page={page}
+          totalPages={TOTAL_PAGES}
+          titles={STEP_TITLES}
+          shortLabels={PAGE_LABELS}
+          progressAnim={progressAnim}
+          onJump={setPage}
+          onExit={() => setLeaveVisible(true)}
+        />
 
         <ScrollView
           ref={scrollRef}
@@ -604,10 +561,22 @@ const GigFormV2 = React.forwardRef<GigFormHandle, GigFormV2Props>(
           </Animated.View>
         </ScrollView>
 
-        {/* Footer — content-hug "Next act" (neutral surface + orange arrow),
-            pinned to the bottom. Page 6 has its own Draft/Publish. */}
+        {/* Footer — Back (steps 2–5, left) + content-hug "Next act" (right).
+            Step 1 has no Back (exit is the header Dashboard); step 6 renders
+            its own Publish / Save-draft footer. */}
         {page < TOTAL_PAGES && (
           <View style={styles.footer}>
+            {page > 1 && (
+              <TouchableOpacity
+                onPress={handleBack}
+                style={styles.backBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Back a step"
+              >
+                <ChevronLeft size={16} color={TEXT.secondary} />
+                <Text style={styles.backBtnLabel}>Back</Text>
+              </TouchableOpacity>
+            )}
             <View style={{ flex: 1 }} />
             <TouchableOpacity
               onPress={() => setPage(page + 1)}
@@ -644,49 +613,6 @@ export default GigFormV2;
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: SURFACE.canvas },
 
-  // ── compact step header ──
-  header: { backgroundColor: SURFACE.header },
-  stepRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 12,
-  },
-  backChip: {
-    width: 36,
-    height: 36,
-    borderRadius: RADIUS.control,
-    backgroundColor: SURFACE.chip,
-    borderWidth: 1,
-    borderColor: BORDER.default,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepTitleWrap: { flex: 1 },
-  stepTitle: { fontFamily: FONT.serif, fontSize: 16, color: TEXT.value, letterSpacing: -0.3 },
-  stepMeta: {
-    fontFamily: FONT.mono,
-    fontSize: 10,
-    color: TEXT.meta,
-    letterSpacing: 0.5,
-    marginTop: 1,
-    textTransform: 'uppercase',
-  },
-  miniDots: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  miniDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: BORDER.muted },
-  miniDotActive: {
-    width: 18,
-    backgroundColor: ACCENT.primary,
-    shadowColor: ACCENT.primary,
-    shadowOpacity: 0.6,
-    shadowRadius: 5,
-  },
-  miniDotDone: { backgroundColor: ACCENT.done },
-  progressTrack: { height: 2, backgroundColor: SURFACE.inset },
-  progressFill: { height: '100%', backgroundColor: ACCENT.primary },
-
   content: { padding: 20, paddingBottom: 120 },
 
   // ── content-hug footer, pinned bottom ──
@@ -697,6 +623,7 @@ const styles = StyleSheet.create({
     right: 0,
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 10,
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 20,
@@ -707,6 +634,7 @@ const styles = StyleSheet.create({
   nextAct: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 1,
     gap: 10,
     paddingVertical: 11,
     paddingLeft: 18,
@@ -716,7 +644,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: BORDER.muted,
   },
-  nextActLabel: { fontFamily: FONT.semibold, fontSize: 14, color: TEXT.label, letterSpacing: -0.2 },
+  nextActLabel: { fontFamily: FONT.semibold, fontSize: 14, color: TEXT.label, letterSpacing: -0.2, flexShrink: 1 },
   nextArrow: {
     width: 28,
     height: 28,
@@ -727,4 +655,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Back — transparent, hairline-bordered (steps 2–5 only), left of the spacer.
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 44,
+    paddingHorizontal: 14,
+    borderRadius: RADIUS.nextAct,
+    borderWidth: 1,
+    borderColor: BORDER.muted,
+  },
+  backBtnLabel: { fontFamily: FONT.semibold, fontSize: 14, color: TEXT.secondary },
 });

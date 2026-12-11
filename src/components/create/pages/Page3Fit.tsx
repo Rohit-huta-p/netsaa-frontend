@@ -93,14 +93,14 @@ export default function Page3Fit({ artistTypes, value, onChange, sliderWidth, ev
 
 const styles = StyleSheet.create({
   container: { gap: 12 },
-  empty: { padding: 20, backgroundColor: '#18181C', borderRadius: 12, alignItems: 'center' },
+  empty: { padding: 20, backgroundColor: '#17171C', borderRadius: 12, alignItems: 'center' },
   emptyText: { fontFamily: 'Outfit-Regular', fontSize: 14, color: '#71717A', textAlign: 'center' },
   card: {
-    backgroundColor: '#0F0F12',
+    backgroundColor: '#1C1C23',
     borderRadius: 16,
     padding: 20,
     borderWidth: 1,
-    borderColor: '#1F1F23',
+    borderColor: 'rgba(255,255,255,0.08)',
     marginVertical: 8,
   },
 });

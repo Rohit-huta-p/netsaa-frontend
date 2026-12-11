@@ -168,10 +168,14 @@ export default function EventDetailViewer({
 
         <View style={{ paddingHorizontal: 20 }}>
           <MeetingLinkRevealCard event={event} />
-          <DiscussionTabs event={event} />
+          {/* Discussion is hidden while editing (host zone owns the edit surface); it
+              returns in Preview and the attendee view, where `editing` is false. */}
+          {!editing ? <DiscussionTabs event={event} /> : null}
         </View>
 
-        <MoreByOrganizerRail organizerId={organizerId} currentEventId={event._id} organizerName={organizerName} />
+        {!editing ? (
+          <MoreByOrganizerRail organizerId={organizerId} currentEventId={event._id} organizerName={organizerName} />
+        ) : null}
 
         <View style={{ height: 110 }} />
       </ScrollView>

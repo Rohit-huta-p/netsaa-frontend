@@ -49,6 +49,8 @@ import type { GigFormHandle } from './GigFormTypes';
 import { SURFACE, BORDER, ACCENT, TEXT, FONT, RADIUS } from '@/constants/formTokens';
 import { toCalendarInstant } from '@/lib/deadline';
 import GigStepHeader from './GigStepHeader';
+import PublishFooter from './PublishFooter';
+import { runHardChecks } from './guardrails/checks';
 
 const TOTAL_PAGES = 6;
 // Short labels for the mini-dot rail.
@@ -471,6 +473,13 @@ const GigFormV2 = React.forwardRef<GigFormHandle, GigFormV2Props>(
       [previewGig, state.p1.title, state.p4.description, state.p2.compensationStructure]
     );
 
+    // Publish is gated on zero HARD guardrail issues. Computed here (not in
+    // Page5) because the publish CTA now lives in the pinned PublishFooter.
+    const canPublish = useMemo(
+      () => runHardChecks(formStateForChecks as any).length === 0,
+      [formStateForChecks]
+    );
+
     return (
       <View style={styles.root}>
         {/* Step header — Dashboard (leave) · progress line · underline step
@@ -547,9 +556,6 @@ const GigFormV2 = React.forwardRef<GigFormHandle, GigFormV2Props>(
               <Page5SafetyReview
                 formState={formStateForChecks as any}
                 previewGig={previewGig}
-                isLoading={isLoading}
-                onDraft={() => doSubmit(true)}
-                onPublish={() => doSubmit(false)}
                 onNavigateToPage={setPage}
                 hirerName={
                   (currentUser as any)?.organizationName ||
@@ -590,6 +596,17 @@ const GigFormV2 = React.forwardRef<GigFormHandle, GigFormV2Props>(
               </View>
             </TouchableOpacity>
           </View>
+        )}
+
+        {/* Step 6 — pinned Publish / Save-draft footer (outside the ScrollView
+            so it stays reachable while the preview + readiness card scroll). */}
+        {page === TOTAL_PAGES && (
+          <PublishFooter
+            canPublish={canPublish}
+            isLoading={isLoading}
+            onPublish={() => doSubmit(false)}
+            onDraft={() => doSubmit(true)}
+          />
         )}
 
         <LeaveGigModal

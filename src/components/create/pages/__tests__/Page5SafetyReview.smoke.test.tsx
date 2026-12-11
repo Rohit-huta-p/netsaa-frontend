@@ -5,9 +5,10 @@ import Page5SafetyReview from '../Page5SafetyReview';
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }), Link: 'Link' }));
 
-// GigDetails pulls in TanStack Query + a large dependency graph. Stub
-// the preview component so this smoke test focuses on the guardrail +
-// publish-gate logic only.
+// GigDetails pulls in TanStack Query + a large dependency graph. Stub the
+// preview component so this smoke test focuses on the readiness checklist.
+// (The Publish/Save-draft gate lives in the pinned PublishFooter now — see
+// PublishFooter.smoke.test.tsx.)
 jest.mock('@/components/gigs/GigDetails', () => ({
   GigDetails: 'GigDetails',
 }));
@@ -30,47 +31,6 @@ beforeEach(() => {
 });
 
 describe('Page5SafetyReview', () => {
-  it('enables publish when form state has no hard issues', () => {
-    const { getByLabelText, queryByText } = render(
-      <Page5SafetyReview
-        formState={{
-          // All required fields populated so the HARD checks don't fire in
-          // the "clean" case (title, performer type, occasion, description,
-          // city, date — each maps to a required field on the backend model).
-          title: 'Test gig',
-          artistTypes: ['Singer'],
-          eventFunction: 'Sangeet',
-          description: 'A simple test description.',
-          location: { city: 'Pune' },
-          schedule: { startDate: new Date('2027-03-15').toISOString() },
-        }}
-        previewGig={{}}
-        isLoading={false}
-        onDraft={jest.fn()}
-        onPublish={jest.fn()}
-      />
-    );
-    const publish = getByLabelText('Publish');
-    // Accessible state reports disabled: undefined-or-false when enabled.
-    expect(publish.props.accessibilityState?.disabled).toBeFalsy();
-    expect(queryByText(/Resolve required fixes/i)).toBeNull();
-  });
-
-  it('disables publish when Model gig is missing required fields', () => {
-    const { getByLabelText, getByText } = render(
-      <Page5SafetyReview
-        formState={{ artistTypes: ['Model'] }}
-        previewGig={{}}
-        isLoading={false}
-        onDraft={jest.fn()}
-        onPublish={jest.fn()}
-      />
-    );
-    const publish = getByLabelText('Publish');
-    expect(publish.props.accessibilityState?.disabled).toBe(true);
-    expect(getByText(/Resolve required fixes/i)).toBeTruthy();
-  });
-
   it('does not render "Pay shown upfront" when pay is TBD', () => {
     const { queryByText, getByText } = render(
       <Page5SafetyReview
@@ -84,9 +44,6 @@ describe('Page5SafetyReview', () => {
           compensation: { structure: 'tbd' },
         }}
         previewGig={{}}
-        isLoading={false}
-        onDraft={jest.fn()}
-        onPublish={jest.fn()}
       />
     );
     // Pay is undisclosed → the green "passed" row must NOT appear…
@@ -110,9 +67,6 @@ describe('Page5SafetyReview', () => {
           compensation: { structure: 'fixed', amount: 50000 },
         }}
         previewGig={{}}
-        isLoading={false}
-        onDraft={jest.fn()}
-        onPublish={jest.fn()}
       />
     );
     expect(getByText('Pay shown upfront')).toBeTruthy();
@@ -131,9 +85,6 @@ describe('Page5SafetyReview', () => {
           compensation: { structure: 'range', minAmount: 50000 },
         }}
         previewGig={{}}
-        isLoading={false}
-        onDraft={jest.fn()}
-        onPublish={jest.fn()}
       />
     );
     expect(getByText('Pay shown upfront')).toBeTruthy();
@@ -166,9 +117,6 @@ describe('Page5SafetyReview', () => {
           }}
           previewGig={previewGig}
           hirerName="Sharma Wedding"
-          isLoading={false}
-          onDraft={jest.fn()}
-          onPublish={jest.fn()}
         />
       );
 
@@ -191,9 +139,6 @@ describe('Page5SafetyReview', () => {
           }}
           previewGig={previewGig}
           hirerName="Sharma Wedding"
-          isLoading={false}
-          onDraft={jest.fn()}
-          onPublish={jest.fn()}
         />
       );
 

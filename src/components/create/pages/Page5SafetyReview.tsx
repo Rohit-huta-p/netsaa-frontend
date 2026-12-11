@@ -3,8 +3,9 @@
 // Page 5 of the GigForm v2 flow. Runs hard + soft + trust checks on the
 // in-progress form state (memoized), passes the result list to
 // GuardrailPanel, and shows an artist-side preview via GigDetails with
-// the transformed payload. Publish is disabled while any hard issue is
-// unresolved; draft save is always allowed.
+// the transformed payload. The Publish / Save-draft CTAs are NOT here —
+// they live in the pinned PublishFooter (rendered by GigFormV2 outside
+// the ScrollView); this page is the preview + readiness checklist only.
 //
 // Phase 4D — adds a hirer-facing contract preview card between safety
 // checks and the artist-side preview. Uses the Phase 4B-Lite primitives
@@ -12,8 +13,7 @@
 // artists will see at apply time.
 
 import React, { useMemo } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
-import { ArrowRight } from 'lucide-react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import GuardrailPanel from '../guardrails/GuardrailPanel';
 import {
   runHardChecks,
@@ -44,9 +44,6 @@ function fieldToPage(field?: string): number {
 export interface Page5Props {
   formState: CheckableFormState;
   previewGig: any; // transformed payload matching the Gig shape consumed by GigDetails
-  isLoading: boolean;
-  onDraft: () => void;
-  onPublish: () => void;
   /**
    * Phase 4D — hirer's display name passed in from GigFormV2 (sourced from
    * authStore). Surfaced inside the generated contract PDF so the hirer
@@ -60,13 +57,10 @@ export interface Page5Props {
 export default function Page5SafetyReview({
   formState,
   previewGig,
-  isLoading,
-  onDraft,
-  onPublish,
   hirerName,
   onNavigateToPage,
 }: Page5Props) {
-  const { issues, hardCount, passed } = useMemo(() => {
+  const { issues, passed } = useMemo(() => {
     const all = [
       ...runHardChecks(formState),
       ...runSoftChecks(formState),
@@ -96,14 +90,8 @@ export default function Page5SafetyReview({
     if (payShown) passedRows.push('Pay shown upfront');
     if (descOk) passedRows.push('Description looks complete');
 
-    return {
-      issues: all,
-      hardCount: all.filter((i) => i.severity === 'hard').length,
-      passed: passedRows,
-    };
+    return { issues: all, passed: passedRows };
   }, [formState]);
-
-  const canPublish = hardCount === 0;
 
   const handleIssuePress = onNavigateToPage
     ? (issue: GuardrailIssue) => onNavigateToPage(fieldToPage(issue.field))
@@ -209,44 +197,14 @@ export default function Page5SafetyReview({
       </View>
       */}
 
-      {/* Footer — Publish hero on top, Save-draft link beneath (column). */}
-      <View style={styles.footerPub}>
-        <TouchableOpacity
-          style={[styles.pubBtn, !canPublish && styles.pubBtnDisabled]}
-          onPress={canPublish ? onPublish : undefined}
-          disabled={!canPublish || isLoading}
-          accessibilityRole="button"
-          accessibilityLabel="Publish"
-          accessibilityState={{ disabled: !canPublish || isLoading }}
-        >
-          {isLoading ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <>
-              <Text style={styles.pubLabel}>Publish gig</Text>
-              <ArrowRight size={17} color="#FFFFFF" />
-            </>
-          )}
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.draftLinkBtn}
-          onPress={onDraft}
-          disabled={isLoading}
-          accessibilityRole="button"
-          accessibilityLabel="Save draft"
-        >
-          <Text style={styles.draftLink}>Save as draft</Text>
-        </TouchableOpacity>
-      </View>
-      {!canPublish && (
-        <Text style={styles.blockText}>Resolve required fixes above before publishing.</Text>
-      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { gap: 12 },
+  // paddingBottom clears the pinned PublishFooter (GigFormV2 renders it absolute
+  // at the bottom) so the readiness card isn't hidden behind it.
+  container: { gap: 12, paddingBottom: 56 },
   sectionLabel: {
     fontFamily: 'Outfit-SemiBold',
     fontSize: 12,
@@ -335,32 +293,5 @@ const styles = StyleSheet.create({
     color: '#FF6B35',
     fontSize: 13,
     fontWeight: '700',
-  },
-  // Step 6 footer — Publish hero + Save-draft link, stacked (mockup .footerPub).
-  footerPub: { marginTop: 18 },
-  pubBtn: {
-    height: 52,
-    borderRadius: 14,
-    backgroundColor: '#FF6B35',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 9,
-    shadowColor: '#FF6B35',
-    shadowOpacity: 0.22,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 6,
-  },
-  pubBtnDisabled: { backgroundColor: '#52525B', opacity: 0.6, shadowOpacity: 0, elevation: 0 },
-  pubLabel: { fontFamily: 'Outfit-Black', fontSize: 15, color: '#FFFFFF', letterSpacing: 0.3 },
-  draftLinkBtn: { paddingVertical: 13, alignItems: 'center' },
-  draftLink: { fontFamily: 'Outfit-SemiBold', fontSize: 13.5, color: '#B6B6C0' },
-  blockText: {
-    fontFamily: 'Outfit-Regular',
-    fontSize: 12,
-    color: '#F59E0B',
-    textAlign: 'center',
-    marginTop: -4,
   },
 });

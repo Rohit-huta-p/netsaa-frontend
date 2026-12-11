@@ -15,7 +15,7 @@ const ROLES = [
     desc: 'Post your event and get matched with vetted creative leads and performers.',
     cta: 'Hire the stage',
     tintColors: ['#f7c45a', '#ff822e'] as const,
-    img: 'https://netsaa.com/landing/v2-client.jpg',
+    img: '/landing/v2-client.jpg',
   },
   {
     key: 'lead',
@@ -26,7 +26,7 @@ const ROLES = [
     desc: 'Win work, then build and book your own team — both sides, one profile.',
     cta: 'Lead the show',
     tintColors: ['#ff4d88', '#ff822e'] as const,
-    img: 'https://netsaa.com/landing/imgSagarBora.jpg',
+    img: '/landing/imgSagarBora.jpg',
   },
   {
     key: 'artist',
@@ -37,7 +37,7 @@ const ROLES = [
     desc: 'Get discovered, apply to gigs that fit, and build your name.',
     cta: 'Take the stage',
     tintColors: ['#ff4d88', '#6d23b6'] as const,
-    img: 'https://netsaa.com/landing/imgSagarBora2.jpg',
+    img: '/landing/imgSagarBora2.jpg',
   },
 ];
 

@@ -10,7 +10,7 @@ const CARD_H = CARD_W * (360 / 270);
 
 const ARTISTS = [
   {
-    img: 'https://netsaa.com/landing/v2-dancer.jpg',
+    img: '/landing/v2-dancer.jpg',
     name: 'Dancer',
     role: 'Kathak & contemporary',
     city: 'Pune',
@@ -20,7 +20,7 @@ const ARTISTS = [
     marginTop: 0,
   },
   {
-    img: 'https://netsaa.com/landing/v2-musician.jpg',
+    img: '/landing/v2-musician.jpg',
     name: 'Vocalist',
     role: 'Hindustani vocal',
     city: 'Mumbai',
@@ -30,7 +30,7 @@ const ARTISTS = [
     marginTop: 48,
   },
   {
-    img: 'https://netsaa.com/landing/v2-vocalist.jpg',
+    img: '/landing/v2-vocalist.jpg',
     name: 'Musician',
     role: 'Sitar & tabla',
     city: 'Delhi',
@@ -40,7 +40,7 @@ const ARTISTS = [
     marginTop: 20,
   },
   {
-    img: 'https://netsaa.com/landing/v2-actor.jpg',
+    img: '/landing/v2-actor.jpg',
     name: 'Actor',
     role: 'Stage & screen',
     city: 'Bengaluru',

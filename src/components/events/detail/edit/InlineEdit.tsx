@@ -2,16 +2,18 @@
  * InlineEdit — an in-place editable text field for the event "Edit in Preview"
  * surface. Unlike the composer's card-styled `TextField` (used by the P2/P3 focused
  * sheets), this keeps the section's OWN typography: the title stays serif, About stays
- * body copy — only a faint editable hairline and a small pencil appear. The pencil
- * focuses the input. Purely presentational; saving is the caller's (debounced) job via
- * `onChangeText`.
+ * body copy. In place of a static underline, the field that is being edited shows the
+ * V1 focus glow (EditFocusGlow) and drops the caret at the end of the text; an unfocused
+ * field is just its text + a small pencil. Purely presentational; saving is the caller's
+ * (debounced) job via `onChangeText`.
  */
 import { useRef, useState } from 'react';
-import { View, TextInput, Pressable, StyleSheet, type TextStyle, type StyleProp } from 'react-native';
+import { View, Text, TextInput, Pressable, StyleSheet, Platform, type TextStyle, type StyleProp } from 'react-native';
 import { Pencil } from 'lucide-react-native';
+import EditFocusGlow from './EditFocusGlow';
+import { useCaretToEnd } from './useCaretToEnd';
 
 const ORANGE = '#FF6B35';
-const HAIR = 'rgba(255,255,255,0.14)';
 
 interface Props {
   value: string;
@@ -20,7 +22,12 @@ interface Props {
   textStyle?: StyleProp<TextStyle>;
   placeholder?: string;
   multiline?: boolean;
-  /** White pencil + light hairline for use over the dark hero photo. */
+  /** Grow the field to its content EXACTLY (no reserved extra line) — for the title,
+   *  which is usually one line but must wrap. On native a non-scrolling multiline input
+   *  auto-sizes; on web (where that doesn't size down) a hidden Text measures the content
+   *  and the input overlays it. About does NOT pass this, so its path is unchanged. */
+  autoGrow?: boolean;
+  /** White pencil for use over the dark hero photo. */
   onHero?: boolean;
   accessibilityLabel?: string;
   /** Fired on blur so the caller can flush a pending save immediately. */
@@ -28,51 +35,79 @@ interface Props {
 }
 
 export default function InlineEdit({
-  value, onChangeText, textStyle, placeholder, multiline, onHero, accessibilityLabel, onCommit,
+  value, onChangeText, textStyle, placeholder, multiline, autoGrow, onHero, accessibilityLabel, onCommit,
 }: Props) {
   const ref = useRef<TextInput>(null);
+  const [focused, setFocused] = useState(false);
+  const { selection, caretToEnd, onSelectionChange } = useCaretToEnd(value);
   // Multiline inputs don't auto-grow on web (RN clips to the initial height), so track
   // the content height and apply it — otherwise long About copy is cut to ~2 rows.
   const [height, setHeight] = useState(0);
   const penColor = onHero ? 'rgba(255,255,255,0.92)' : ORANGE;
-  const hairColor = onHero ? 'rgba(255,255,255,0.28)' : HAIR;
+  // On web a non-scrolling multiline input still reserves rows, so size it from a hidden Text.
+  const webGrow = autoGrow && Platform.OS === 'web';
+
+  const field = (
+    <TextInput
+      ref={ref}
+      value={value}
+      onChangeText={onChangeText}
+      onFocus={() => { setFocused(true); caretToEnd(); }}
+      onBlur={() => { setFocused(false); onCommit?.(); }}
+      selection={selection}
+      onSelectionChange={onSelectionChange}
+      placeholder={placeholder}
+      placeholderTextColor={onHero ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.3)'}
+      multiline={multiline || autoGrow}
+      // Native: a non-scrolling multiline input grows to its content exactly (no reserved line).
+      scrollEnabled={autoGrow ? false : undefined}
+      // Only the plain multiline path (About) tracks height; autoGrow sizes another way.
+      onContentSizeChange={multiline && !autoGrow ? (e) => setHeight(e.nativeEvent.contentSize.height) : undefined}
+      style={webGrow
+        ? [textStyle, styles.input, StyleSheet.absoluteFill]
+        : [textStyle, styles.input, multiline && !autoGrow && height ? { height } : null]}
+      accessibilityLabel={accessibilityLabel}
+    />
+  );
 
   return (
-    <View style={[styles.row, multiline && styles.rowMultiline]}>
-      <TextInput
-        ref={ref}
-        value={value}
-        onChangeText={onChangeText}
-        onBlur={onCommit}
-        placeholder={placeholder}
-        placeholderTextColor={onHero ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.3)'}
-        multiline={multiline}
-        onContentSizeChange={multiline ? (e) => setHeight(e.nativeEvent.contentSize.height) : undefined}
-        style={[textStyle, styles.input, { borderBottomColor: hairColor }, multiline && height ? { height } : null]}
-        accessibilityLabel={accessibilityLabel}
-      />
-      <Pressable
-        onPress={() => ref.current?.focus()}
-        hitSlop={8}
-        style={styles.pen}
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel ? `Edit ${accessibilityLabel}` : 'Edit'}
-      >
-        <Pencil size={14} color={penColor} strokeWidth={2} />
-      </Pressable>
+    <View style={styles.wrap}>
+      <EditFocusGlow visible={focused} />
+      <View style={[styles.row, (multiline || autoGrow) && styles.rowMultiline]}>
+        {webGrow ? (
+          // The hidden Text wraps naturally and sizes the box to its content; the input
+          // overlays it, so there is never a reserved empty line.
+          <View style={styles.grow}>
+            <Text style={[textStyle, styles.ghost]}>{value || placeholder || ' '}</Text>
+            {field}
+          </View>
+        ) : field}
+        <Pressable
+          onPress={() => ref.current?.focus()}
+          hitSlop={8}
+          style={styles.pen}
+          accessibilityRole="button"
+          accessibilityLabel={accessibilityLabel ? `Edit ${accessibilityLabel}` : 'Edit'}
+        >
+          <Pencil size={11} color={penColor} strokeWidth={2} />
+        </Pressable>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // Zero-size wrapper: edit mode must sit EXACTLY where the read-only text sits (no added
+  // gaps) — the field should look identical to preview, just with the pencil + focus glow.
+  wrap: { position: 'relative' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   rowMultiline: { alignItems: 'flex-start' },
+  grow: { flex: 1, position: 'relative' },
+  ghost: { opacity: 0 },
   input: {
     flex: 1,
     padding: 0,
-    paddingBottom: 3,
-    borderBottomWidth: 1,
-    // color/font inherited from textStyle; borderBottomColor set inline
+    // color/font inherited from textStyle; no underline — the glow marks the active field
   },
   pen: { paddingTop: 2, paddingHorizontal: 2, flexShrink: 0 },
 });

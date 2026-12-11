@@ -7,10 +7,10 @@
  *
  * Reads only from EventDoc; "who's going" is passed in from the public roster.
  */
-import { View, Text, Pressable, Linking, StyleSheet, ScrollView, TextInput } from 'react-native';
+import { View, Text, Pressable, Linking, StyleSheet, ScrollView } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import {
-  BadgeCheck, MapPin, Video, Lock, Navigation, UserPlus, Play,
+  BadgeCheck, MapPin, Video, Lock, Navigation, UserPlus, Play, Pencil,
 } from 'lucide-react-native';
 import type { EventDoc } from '@/services/eventService';
 import type { MediaViewerItem } from '@/components/profile/MediaViewer';
@@ -20,6 +20,7 @@ import {
 import InlineEdit from './edit/InlineEdit';
 import EditableList from './edit/EditableList';
 import type { EventEditController } from './edit/useEventEdit';
+import type { SheetKey } from './edit/HostOnlyZone';
 
 /* ── v6 / E·9 palette ── (canvas = A·Minimal C.canvas #121216) */
 const BG = '#121216';
@@ -57,6 +58,9 @@ interface Props {
   /** Host "Edit in Preview": About / price / What's-included / Line-up become inline
    *  editors. When absent the body renders byte-identically to view/preview. */
   edit?: EventEditController | null;
+  /** Host "Edit in Preview": a read-only section's pencil → scroll to the host zone +
+   *  open the given sheet (facts → whenwhere, price → discounts). Edit mode only. */
+  onOpenHostSheet?: (key: SheetKey) => void;
 }
 
 const AVT_COLORS = ['#8a4a2a', '#46307a', '#2c5a4a', '#6a2a44', '#2a4a6a'];
@@ -72,7 +76,7 @@ function SectionLabel({ children, aside }: { children: string; aside?: string })
   );
 }
 
-export default function EventDetailV3Body({ event, goingCount = 0, goingNames = [], organizerId, onOpenProfile, media = [], onOpenMedia, edit }: Props) {
+export default function EventDetailV3Body({ event, goingCount = 0, goingNames = [], organizerId, onOpenProfile, media = [], onOpenMedia, edit, onOpenHostSheet }: Props) {
   const loc = event.location;
   const online = loc?.kind === 'online';
   const total = event.capacity?.total ?? 0;
@@ -93,11 +97,17 @@ export default function EventDetailV3Body({ event, goingCount = 0, goingNames = 
     <View style={{ backgroundColor: BG }}>
       {/* ═══ FACTS ═══ */}
       <View style={styles.facts}>
-        <Fact label="When" value={dateRange(event.startsAt, event.endsAt)} sub={timeLine(event)} />
+        <Fact
+          label="When"
+          value={dateRange(event.startsAt, event.endsAt)}
+          sub={timeLine(event)}
+          onEdit={edit && onOpenHostSheet ? () => onOpenHostSheet('whenwhere') : undefined}
+        />
         <Fact
           label="Where"
           value={online ? 'Online' : (loc?.venueName || (loc as any)?.city || 'TBA')}
           sub={online ? (loc?.onlinePlatform || 'Link on register') : ((loc as any)?.city || '')}
+          onEdit={edit && onOpenHostSheet ? () => onOpenHostSheet('whenwhere') : undefined}
         />
         <Fact
           label="Spots"
@@ -248,19 +258,17 @@ export default function EventDetailV3Body({ event, goingCount = 0, goingNames = 
       {edit && edit.paid && edit.priceEditable ? (
         <View style={styles.sec}>
           <SectionLabel>Getting in</SectionLabel>
-          <View style={styles.priceRow}>
+          <Pressable
+            onPress={() => onOpenHostSheet?.('discounts')}
+            style={styles.priceTap}
+            accessibilityRole="button"
+            accessibilityLabel="Edit pricing and discounts"
+          >
             <Text style={styles.priceCur}>₹</Text>
-            <TextInput
-              value={edit.price ? String(edit.price) : ''}
-              onChangeText={(t) => edit.setPrice(Number(t.replace(/[^0-9]/g, '')) || 0)}
-              keyboardType="number-pad"
-              placeholder="0"
-              placeholderTextColor="rgba(255,255,255,0.3)"
-              style={styles.priceInput}
-              accessibilityLabel="ticket price"
-            />
+            <Text style={styles.priceVal}>{edit.price ? edit.price.toLocaleString('en-IN') : '0'}</Text>
             <Text style={styles.priceUnit}>per ticket</Text>
-          </View>
+            <View style={styles.pricePen}><Pencil size={11} color={ORANGE} strokeWidth={2} /></View>
+          </Pressable>
         </View>
       ) : null}
 
@@ -309,10 +317,17 @@ export default function EventDetailV3Body({ event, goingCount = 0, goingNames = 
 }
 
 /* ── Fact cell ── */
-function Fact({ label, value, sub, unit, last }: { label: string; value: string; sub?: string; unit?: string; last?: boolean }) {
+function Fact({ label, value, sub, unit, last, onEdit }: { label: string; value: string; sub?: string; unit?: string; last?: boolean; onEdit?: () => void }) {
   return (
     <View style={[styles.fact, last && { borderRightWidth: 0, paddingRight: 0 }, !last && { paddingRight: 14 }]}>
-      <Text style={styles.factLabel}>{label}</Text>
+      <View style={styles.factLabelRow}>
+        <Text style={styles.factLabel}>{label}</Text>
+        {onEdit ? (
+          <Pressable onPress={onEdit} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Edit ${label.toLowerCase()}`}>
+            <Pencil size={10} color={ORANGE} strokeWidth={2} />
+          </Pressable>
+        ) : null}
+      </View>
       <Text style={styles.factVal} numberOfLines={2}>
         {value}{unit ? <Text style={styles.factUnit}> {unit}</Text> : null}
       </Text>
@@ -489,7 +504,8 @@ const styles = StyleSheet.create({
 
   facts: { flexDirection: 'row', paddingHorizontal: PAD, paddingTop: 20 },
   fact: { flex: 1, minWidth: 0, borderRightWidth: 1, borderRightColor: HAIR2, paddingLeft: 0 },
-  factLabel: { fontFamily: MONO, fontSize: 9.5, letterSpacing: 1.4, textTransform: 'uppercase', color: T3, marginBottom: 7 },
+  factLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 7 },
+  factLabel: { fontFamily: MONO, fontSize: 9.5, letterSpacing: 1.4, textTransform: 'uppercase', color: T3 },
   factVal: { fontFamily: OUTFIT_SEMI, fontSize: 12, color: T0, lineHeight: 18 },
   factUnit: { fontFamily: OUTFIT, fontSize: 12, color: T2 },
   factSub: { fontFamily: OUTFIT, fontSize: 12, color: T2, marginTop: 4 },
@@ -523,11 +539,13 @@ const styles = StyleSheet.create({
   aboutH: { fontFamily: SERIF, fontSize: 20, color: T0, letterSpacing: -0.2, marginBottom: 10 },
   p: { fontFamily: OUTFIT, fontSize: 14.5, lineHeight: 24, color: T1 },
 
-  /* Getting-in (price) — edit mode only */
-  priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
+  /* Getting-in (price) — edit mode only: a read-only display that taps through to the
+     Pricing & discounts sheet in the host zone. */
+  priceTap: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
   priceCur: { fontFamily: SERIF, fontSize: 26, color: T0 },
-  priceInput: { fontFamily: SERIF, fontSize: 26, color: T0, padding: 0, minWidth: 90, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.14)' },
+  priceVal: { fontFamily: SERIF, fontSize: 26, color: T0 },
   priceUnit: { fontFamily: OUTFIT, fontSize: 13, color: T2, marginLeft: 2 },
+  pricePen: { alignSelf: 'center', marginLeft: 8 },
 
   /* Gallery rail (E·★): unlabelled full-bleed row of 150×112 tiles, tap → viewer. */
   gallerySec: { paddingHorizontal: PAD, paddingTop: 16 },

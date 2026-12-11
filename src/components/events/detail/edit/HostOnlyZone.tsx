@@ -7,7 +7,7 @@
  * Gated entirely on edit mode by the caller (EventDetailViewer), so the view/preview
  * output stays byte-identical. P3 adds capacity, discounts, media + cover.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, TextInput } from 'react-native';
 import dayjs from 'dayjs';
 import { EyeOff, Shapes, DoorOpen, Clock, MessageSquare, Users, ShieldAlert, Eye, RotateCcw, Pencil, ChevronRight, X, CalendarDays, Ticket, Tag, Images } from 'lucide-react-native';
@@ -25,7 +25,10 @@ import {
   DateLocationSheetBody, DiscountsSheetBody, MediaSheetBody,
 } from './HostSheetBodies';
 
-type SheetKey = 'type' | 'details' | 'whenwhere' | 'questions' | 'age' | 'visibility' | 'refund' | 'discounts' | 'media';
+export type SheetKey = 'type' | 'details' | 'whenwhere' | 'questions' | 'age' | 'visibility' | 'refund' | 'discounts' | 'media';
+
+/** Imperative handle so a caller (e.g. the facts pencil) can open a specific sheet. */
+export type HostOnlyZoneHandle = { openSheet: (key: SheetKey) => void };
 
 const AGES: Record<number, string> = { 0: 'Any age', 16: '16+', 18: '18+', 21: '21+' };
 
@@ -37,16 +40,20 @@ const SHEETS: Record<SheetKey, { title: string; sub?: string; scroll?: boolean }
   age: { title: 'Age limit', sub: 'The minimum age to register.' },
   visibility: { title: 'Who can see it', scroll: false },
   refund: { title: 'Refund policy', scroll: false },
-  discounts: { title: 'Discounts & group rates', sub: 'Lower prices — for everyone, or for groups.' },
+  discounts: { title: 'Pricing & discounts', sub: 'Ticket price, discounts and group rates.' },
   media: { title: 'Photos & video', sub: 'Your cover, gallery photos and short clips.' },
 };
 
-export default function HostOnlyZone({ host, event }: { host: HostEditController; event: EventDoc }) {
+const HostOnlyZone = forwardRef<HostOnlyZoneHandle, { host: HostEditController; event: EventDoc }>(
+  function HostOnlyZone({ host, event }, ref) {
   const form = useComposerStoreV4((s) => s.form);
   const update = useComposerStoreV4((s) => s.update);
   const updateSpot = useComposerStoreV4((s) => s.updateSpot);
   const [sheet, setSheet] = useState<SheetKey | null>(null);
   const [calOpen, setCalOpen] = useState(false);
+
+  // Let a caller open a specific sheet (the facts pencil opens 'whenwhere').
+  useImperativeHandle(ref, () => ({ openSheet: (k: SheetKey) => setSheet(k) }), []);
 
   // Drive Mux reel polling for the whole edit session. The composer runs this at its shell
   // level so polling survives step changes; edit mode has no shell, so the host zone — always
@@ -95,7 +102,7 @@ export default function HostOnlyZone({ host, event }: { host: HostEditController
 
   const whenLabel = whenWhereSummary(form);
   const capValue = spot?.capacity ?? 0;
-  const discountLabel = form.offers.length ? discountSummary(form) : 'None';
+  const pricingLabel = `₹${(spot?.price ?? 0).toLocaleString('en-IN')}${form.offers.length ? '  ·  ' + discountSummary(form) : ''}`;
   const mediaLabel = mediaSummary(form);
 
   const setCapacity = (n: number) => { if (spot) { updateSpot(spot.id, { capacity: n }); if (n >= 1) host.scheduleSave(); } };
@@ -174,7 +181,7 @@ export default function HostOnlyZone({ host, event }: { host: HostEditController
       <SheetRow icon={ShieldAlert} label="Age limit" value={ageLabel} onPress={() => setSheet('age')} />
       <SheetRow icon={Eye} label="Who can see it" value={visLabel} onPress={() => setSheet('visibility')} />
       {form.paid && singleSpot ? (
-        <SheetRow icon={Tag} label="Discounts & group rates" value={discountLabel} onPress={() => setSheet('discounts')} />
+        <SheetRow icon={Tag} label="Pricing & discounts" value={pricingLabel} onPress={() => setSheet('discounts')} />
       ) : null}
       {form.paid ? (
         <SheetRow icon={RotateCcw} label="Refund policy" value={refundLabel} onPress={() => setSheet('refund')} />
@@ -205,7 +212,9 @@ export default function HostOnlyZone({ host, event }: { host: HostEditController
       />
     </View>
   );
-}
+});
+
+export default HostOnlyZone;
 
 type Form = ReturnType<typeof useComposerStoreV4.getState>['form'];
 

@@ -17,7 +17,7 @@ export interface MediaItemV4 {
   uploadId?: string; muxPlaybackId?: string; status?: 'processing' | 'ready' | 'errored';
   duration?: number; aspectRatio?: string;   // video only — filled by the Mux status poll
 }
-export interface PersonV4 { userId?: string; displayName: string; role: string; avatarUrl?: string; invited?: boolean }
+export interface PersonV4 { userId?: string; displayName: string; role: string; avatarUrl?: string; invited?: boolean; inviteStatus?: 'invited' | 'joined' }
 export interface SpotV4 { id: string; name: string; note?: string; capacity: number; price: number } // price 0 = free
 export interface OfferV4 {
   id: string; spotId?: string; name: string; price: number;
@@ -180,7 +180,12 @@ export function buildEventPayload(form: ComposerFormV4): Record<string, any> {
     topicTags: form.styles,
     languages: form.languages,
     language: form.languages[0] || 'en',
-    people: form.people.map((p) => ({ userId: p.userId, displayName: p.displayName, role: p.role, avatarUrl: p.avatarUrl, invite: p.invited ? { status: 'invited' } : undefined })),
+    // Preserve the stored invite status on round-trip: a performer who has JOINED
+    // (invite.status === 'joined') must not be flattened back to a plain person when
+    // the host edits the line-up (eventToForm maps only 'invited' → `invited`, so
+    // `inviteStatus` carries 'joined' through). Fall back to the composer's own
+    // `invited` toggle for freshly-added off-platform invites.
+    people: form.people.map((p) => ({ userId: p.userId, displayName: p.displayName, role: p.role, avatarUrl: p.avatarUrl, invite: p.inviteStatus ? { status: p.inviteStatus } : (p.invited ? { status: 'invited' } : undefined) })),
 
     startsAt: form.startsAt || undefined,
     endsAt: form.endsAt || undefined,
@@ -310,7 +315,7 @@ export function eventToForm(e: any): Partial<ComposerFormV4> {
     languages: Array.isArray(e?.languages) && e.languages.length ? e.languages : (e?.language ? [e.language] : []),
     people: Array.isArray(e?.people) ? e.people.map((p: any) => ({
       userId: p.userId ? String(p.userId) : undefined, displayName: p.displayName || '', role: p.role || '',
-      avatarUrl: p.avatarUrl, invited: p.invite?.status === 'invited',
+      avatarUrl: p.avatarUrl, invited: p.invite?.status === 'invited', inviteStatus: p.invite?.status,
     })) : [],
 
     startsAt: e?.startsAt || null,

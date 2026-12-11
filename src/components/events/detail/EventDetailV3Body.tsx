@@ -7,18 +7,20 @@
  *
  * Reads only from EventDoc; "who's going" is passed in from the public roster.
  */
+import { useRef, useState } from 'react';
 import { View, Text, Pressable, Linking, StyleSheet, ScrollView } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import {
-  BadgeCheck, MapPin, Video, Lock, Navigation, UserPlus, Play, Pencil,
+  BadgeCheck, MapPin, Video, Lock, Navigation, UserPlus, Play, Pencil, Plus,
 } from 'lucide-react-native';
 import type { EventDoc } from '@/services/eventService';
 import type { MediaViewerItem } from '@/components/profile/MediaViewer';
 import {
   metaParts, dateRange, timeLine, initials, featuringLabel, EVENT_TYPE_LABEL,
 } from '@/lib/eventDetailV3';
-import InlineEdit from './edit/InlineEdit';
+import InlineEdit, { type InlineEditHandle } from './edit/InlineEdit';
 import EditableList from './edit/EditableList';
+import FeaturingSheet from './edit/FeaturingSheet';
 import type { EventEditController } from './edit/useEventEdit';
 import type { SheetKey } from './edit/HostOnlyZone';
 
@@ -67,16 +69,24 @@ const AVT_COLORS = ['#8a4a2a', '#46307a', '#2c5a4a', '#6a2a44', '#2a4a6a'];
 type FeatPerson = { name: string; role?: string; invited?: boolean; userId?: string; avatarUrl?: string };
 
 /* Small mono section label (E·9 uses labels, not divider lines). */
-function SectionLabel({ children, aside }: { children: string; aside?: string }) {
+function SectionLabel({ children, aside, onEdit }: { children: string; aside?: string; onEdit?: () => void }) {
   return (
     <View style={styles.slRow}>
       <Text style={styles.sl}>{children}</Text>
       {aside ? <Text style={styles.slAside}>{aside}</Text> : null}
+      {onEdit ? (
+        <Pressable onPress={onEdit} hitSlop={8} style={aside ? styles.slPenAfter : styles.slPen} accessibilityRole="button" accessibilityLabel="Edit section">
+          <Pencil size={11} color={ORANGE} strokeWidth={2} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
 
 export default function EventDetailV3Body({ event, goingCount = 0, goingNames = [], organizerId, onOpenProfile, media = [], onOpenMedia, edit, onOpenHostSheet }: Props) {
+  const aboutRef = useRef<InlineEditHandle>(null);
+  const [featSheet, setFeatSheet] = useState(false);
+  const [editAgenda, setEditAgenda] = useState(false);
   const loc = event.location;
   const online = loc?.kind === 'online';
   const total = event.capacity?.total ?? 0;
@@ -91,7 +101,14 @@ export default function EventDetailV3Body({ event, goingCount = 0, goingNames = 
   const hostSub = (org?.organizationName && org?.name) || org?.role;
   const metaPills = metaParts(event);
   const tags = event.topicTags ?? [];
-  const featuring: FeatPerson[] = (event.people ?? []).map((p) => ({ name: p.displayName, role: p.role, invited: p.invite?.status === 'invited', userId: p.userId, avatarUrl: p.avatarUrl }));
+  // In edit mode bind to the live form (edit.people) so edits show instantly; otherwise
+  // the stored event. The two sources derive `invited` differently (form boolean vs the
+  // stored invite sub-doc).
+  const featuring: FeatPerson[] = edit
+    ? edit.people.map((p) => ({ name: p.displayName, role: p.role, invited: !!p.invited, userId: p.userId, avatarUrl: p.avatarUrl }))
+    : (event.people ?? []).map((p) => ({ name: p.displayName, role: p.role, invited: p.invite?.status === 'invited', userId: p.userId, avatarUrl: p.avatarUrl }));
+  // Day-by-day binds to the live agenda draft in edit mode; otherwise the stored event.
+  const agendaItems = edit ? edit.agenda : (event.agenda ?? []);
 
   return (
     <View style={{ backgroundColor: BG }}>
@@ -122,14 +139,23 @@ export default function EventDetailV3Body({ event, goingCount = 0, goingNames = 
           host can add it) */}
       {edit || event.about ? (
         <View style={styles.sec}>
-          <Text style={styles.aboutH}>About this {(EVENT_TYPE_LABEL[event.eventType ?? ''] || 'event').toLowerCase()}</Text>
+          <View style={styles.aboutHeadRow}>
+            <Text style={styles.aboutH}>About this {(EVENT_TYPE_LABEL[event.eventType ?? ''] || 'event').toLowerCase()}</Text>
+            {edit ? (
+              <Pressable onPress={() => aboutRef.current?.focus()} hitSlop={8} accessibilityRole="button" accessibilityLabel="Edit about">
+                <Pencil size={13} color={ORANGE} strokeWidth={2} />
+              </Pressable>
+            ) : null}
+          </View>
           {edit ? (
             <InlineEdit
+              ref={aboutRef}
               value={edit.about}
               onChangeText={edit.setAbout}
               textStyle={styles.p}
               placeholder="Describe your event — what happens, who it's for, why come."
               multiline
+              hidePencil
               accessibilityLabel="about"
             />
           ) : (
@@ -205,19 +231,27 @@ export default function EventDetailV3Body({ event, goingCount = 0, goingNames = 
         </View>
       ) : null}
 
-      {/* ═══ LED BY ═══ (empty → hidden) */}
-      {featuring.length ? (
+      {/* ═══ LED BY ═══ (empty → hidden; in edit mode shown so the host can add people).
+          The title pencil flips the cards into name/role rows + remove + add — the cards
+          stay the "preview", so view renders byte-identically. */}
+      {edit || featuring.length ? (
         <View style={styles.sec}>
           <SectionLabel>{featuringLabel(event)}</SectionLabel>
           {featuring.length === 1 ? (
-            <PersonRow p={featuring[0]} index={0} onOpenProfile={onOpenProfile} />
-          ) : (
+            <PersonRow p={featuring[0]} index={0} onOpenProfile={onOpenProfile} onEdit={edit ? () => setFeatSheet(true) : undefined} />
+          ) : featuring.length ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.ppl}>
               {featuring.map((p, i) => (
-                <PersonCard key={`feat-${i}`} p={p} index={i} onOpenProfile={onOpenProfile} />
+                <PersonCard key={`feat-${i}`} p={p} index={i} onOpenProfile={onOpenProfile} onEdit={edit ? () => setFeatSheet(true) : undefined} />
               ))}
             </ScrollView>
-          )}
+          ) : null}
+          {edit ? (
+            <Pressable onPress={() => setFeatSheet(true)} style={[styles.addFeat, featuring.length ? { marginTop: 14 } : null]} accessibilityRole="button" accessibilityLabel="Add a performer">
+              <UserPlus size={14} color={ORANGE} />
+              <Text style={styles.addFeatTxt}>Add a performer</Text>
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
 
@@ -236,19 +270,43 @@ export default function EventDetailV3Body({ event, goingCount = 0, goingNames = 
       {/* ═══ TYPE-SPECIFIC DETAILS ═══ */}
       <TypeBlock event={event} edit={edit} />
 
-      {/* ═══ DAY BY DAY ═══ */}
-      {Array.isArray(event.agenda) && event.agenda.length ? (
+      {/* ═══ DAY BY DAY ═══ (edit: title pencil → add/edit/remove days; title-only, each day
+          keeps its date/subtitle, committed via a narrow agenda PATCH) */}
+      {edit || agendaItems.length ? (
         <View style={styles.sec}>
-          <SectionLabel aside={`${event.agenda.length} ${event.agenda.length === 1 ? 'day' : 'days'}`}>Day by day</SectionLabel>
-          {event.agenda.map((a, i) => (
-            <View key={`ag-${i}`} style={styles.ag}>
-              <Text style={styles.agT}>DAY {i + 1}</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.agTitle}>{a.title}</Text>
-                {a.subtitle ? <Text style={styles.agSub}>{a.subtitle}</Text> : null}
+          <SectionLabel
+            aside={agendaItems.length ? `${agendaItems.length} ${agendaItems.length === 1 ? 'day' : 'days'}` : undefined}
+            onEdit={edit ? () => setEditAgenda((v) => !v) : undefined}
+          >Day by day</SectionLabel>
+          {edit && editAgenda ? (
+            <EditableList
+              items={edit.agenda.map((a) => a.title)}
+              onChangeAt={edit.setAgendaTitleAt}
+              onRemoveAt={edit.removeAgendaDayAt}
+              onAdd={edit.addAgendaDay}
+              onCommit={edit.commitAgenda}
+              addLabel="Add a day"
+              placeholder="What happens that day"
+              prefix="day"
+              itemTextStyle={styles.agTitle}
+              editing
+            />
+          ) : agendaItems.length ? (
+            agendaItems.map((a, i) => (
+              <View key={`ag-${i}`} style={styles.ag}>
+                <Text style={styles.agT}>DAY {i + 1}</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.agTitle}>{a.title}</Text>
+                  {a.subtitle ? <Text style={styles.agSub}>{a.subtitle}</Text> : null}
+                </View>
               </View>
-            </View>
-          ))}
+            ))
+          ) : edit ? (
+            <Pressable onPress={() => { setEditAgenda(true); edit.addAgendaDay(); }} style={styles.addFeat} accessibilityRole="button" accessibilityLabel="Add a day">
+              <Plus size={14} color={ORANGE} />
+              <Text style={styles.addFeatTxt}>Add a day</Text>
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
 
@@ -272,9 +330,20 @@ export default function EventDetailV3Body({ event, goingCount = 0, goingNames = 
         </View>
       ) : null}
 
-      {/* ═══ WHERE / ONLINE ═══ */}
+      {/* ═══ WHERE / ONLINE ═══ (label removed; edit pencil top-right → Date & location sheet) */}
       <View style={styles.sec}>
-        <SectionLabel>Where</SectionLabel>
+        {edit && onOpenHostSheet ? (
+          <View style={styles.whereHead}>
+            <Pressable
+              onPress={() => onOpenHostSheet('whenwhere')}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Edit location"
+            >
+              <Pencil size={11} color={ORANGE} strokeWidth={2} />
+            </Pressable>
+          </View>
+        ) : null}
         {online ? (
           <View style={styles.venue}>
             <Video size={16} color={T1} />
@@ -302,7 +371,7 @@ export default function EventDetailV3Body({ event, goingCount = 0, goingNames = 
             </View>
             {loc?.address || loc?.venueName ? (
               <Pressable
-                style={styles.dirBtn}
+                style={[styles.dirBtn, styles.dirBtnRight]}
                 onPress={() => Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(loc.address || loc.venueName || '')}`)}
               >
                 <Navigation size={13} color={ORANGE} />
@@ -312,6 +381,20 @@ export default function EventDetailV3Body({ event, goingCount = 0, goingNames = 
           </View>
         )}
       </View>
+
+      {/* Featuring editor — opened by a performer card's pencil or "Add a performer". */}
+      {edit ? (
+        <FeaturingSheet
+          visible={featSheet}
+          people={edit.people}
+          roleLabel={edit.peopleRole}
+          onAddPicked={edit.addPersonPicked}
+          onAddPlain={edit.addPersonPlain}
+          onMarkInvited={edit.markInvitedAt}
+          onRemove={edit.removePersonAt}
+          onClose={() => setFeatSheet(false)}
+        />
+      ) : null}
     </View>
   );
 }
@@ -336,22 +419,36 @@ function Fact({ label, value, sub, unit, last, onEdit }: { label: string; value:
   );
 }
 
-/* ── Led-by: single-artist row ── */
-function PersonRow({ p, index, onOpenProfile }: { p: FeatPerson; index: number; onOpenProfile?: (id?: string) => void }) {
+/* ── edit-only corner pencil badge on a performer avatar ── */
+function FeatPen({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={8} style={styles.featPen} accessibilityRole="button" accessibilityLabel="Edit featuring">
+      <Pencil size={12} color={ORANGE} strokeWidth={2} />
+    </Pressable>
+  );
+}
+
+/* ── Led-by: single-artist row (on-NETSA → avatar + role + Follow; guest → dashed + "Not
+   on NETSA yet"). `onEdit` (edit mode) adds the corner pencil → Featuring sheet. ── */
+function PersonRow({ p, index, onOpenProfile, onEdit }: { p: FeatPerson; index: number; onOpenProfile?: (id?: string) => void; onEdit?: () => void }) {
+  const onNetsa = !!p.userId;
   return (
     <View style={styles.pr}>
-      {p.avatarUrl && !p.invited ? (
-        <ExpoImage source={{ uri: p.avatarUrl }} style={styles.avt} />
-      ) : (
-        <View style={[styles.avt, p.invited ? styles.avtPlain : { backgroundColor: AVT_COLORS[index % 5] }, { alignItems: 'center', justifyContent: 'center' }]}>
-          <Text style={[styles.avtTxt, p.invited && { color: T2 }]}>{initials(p.name)}</Text>
-        </View>
-      )}
+      <View style={styles.avtWrap}>
+        {p.avatarUrl && onNetsa ? (
+          <ExpoImage source={{ uri: p.avatarUrl }} style={styles.avt} />
+        ) : (
+          <View style={[styles.avt, onNetsa ? { backgroundColor: AVT_COLORS[index % 5] } : styles.avtPlain, { alignItems: 'center', justifyContent: 'center' }]}>
+            <Text style={[styles.avtTxt, !onNetsa && { color: T2 }]}>{initials(p.name)}</Text>
+          </View>
+        )}
+        {onEdit ? <FeatPen onPress={onEdit} /> : null}
+      </View>
       <View style={styles.pn}>
         <Text style={styles.pnName} numberOfLines={1}>{p.name}</Text>
-        <Text style={styles.pnSub} numberOfLines={1}>{p.invited ? 'Not on NETSA yet' : (p.role || '')}</Text>
+        <Text style={styles.pnSub} numberOfLines={1}>{onNetsa ? (p.role || '') : 'Not on NETSA yet'}</Text>
       </View>
-      {!p.invited ? (
+      {onNetsa ? (
         <Pressable style={styles.followChip} onPress={() => onOpenProfile?.(p.userId)} accessibilityRole="button">
           <UserPlus size={13} color={T0} />
           <Text style={styles.followTxt}>Follow</Text>
@@ -361,20 +458,25 @@ function PersonRow({ p, index, onOpenProfile }: { p: FeatPerson; index: number; 
   );
 }
 
-/* ── Led-by: multi-artist card (borderless, small) ── */
-function PersonCard({ p, index, onOpenProfile }: { p: FeatPerson; index: number; onOpenProfile?: (id?: string) => void }) {
+/* ── Led-by: multi-artist card (borderless, small). On-NETSA → avatar + role + Follow;
+   guest → dashed + "Invited". `onEdit` adds the corner pencil → Featuring sheet. ── */
+function PersonCard({ p, index, onOpenProfile, onEdit }: { p: FeatPerson; index: number; onOpenProfile?: (id?: string) => void; onEdit?: () => void }) {
+  const onNetsa = !!p.userId;
   return (
     <View style={styles.pcard}>
-      {p.avatarUrl && !p.invited ? (
-        <ExpoImage source={{ uri: p.avatarUrl }} style={styles.avtBig} />
-      ) : (
-        <View style={[styles.avtBig, p.invited ? styles.avtPlain : { backgroundColor: AVT_COLORS[index % 5] }, { alignItems: 'center', justifyContent: 'center' }]}>
-          <Text style={[styles.avtTxtBig, p.invited && { color: T2 }]}>{initials(p.name)}</Text>
-        </View>
-      )}
+      <View style={styles.avtWrap}>
+        {p.avatarUrl && onNetsa ? (
+          <ExpoImage source={{ uri: p.avatarUrl }} style={styles.avtBig} />
+        ) : (
+          <View style={[styles.avtBig, onNetsa ? { backgroundColor: AVT_COLORS[index % 5] } : styles.avtPlain, { alignItems: 'center', justifyContent: 'center' }]}>
+            <Text style={[styles.avtTxtBig, !onNetsa && { color: T2 }]}>{initials(p.name)}</Text>
+          </View>
+        )}
+        {onEdit ? <FeatPen onPress={onEdit} /> : null}
+      </View>
       <Text style={styles.pcName} numberOfLines={1}>{p.name}</Text>
-      <Text style={styles.pcRole} numberOfLines={1}>{p.invited ? 'Invited' : (p.role || '')}</Text>
-      {!p.invited ? (
+      <Text style={styles.pcRole} numberOfLines={1}>{onNetsa ? (p.role || '') : (p.invited ? 'Invited' : 'Not on NETSA yet')}</Text>
+      {onNetsa ? (
         <Pressable style={styles.followChipSm} onPress={() => onOpenProfile?.(p.userId)} accessibilityRole="button">
           <UserPlus size={11} color={T0} />
           <Text style={styles.followTxtSm}>Follow</Text>
@@ -386,6 +488,8 @@ function PersonCard({ p, index, onOpenProfile }: { p: FeatPerson; index: number;
 
 /* ── Type-specific details (roles / slots / prizes / films / Bring-Get) ── */
 function TypeBlock({ event, edit }: { event: EventDoc; edit?: EventEditController | null }) {
+  const [editIncluded, setEditIncluded] = useState(false);
+  const [editLineup, setEditLineup] = useState(false);
   const c = event.eventConfig;
   const bring = event.bring?.items ?? [];
   const included = event.included ?? [];
@@ -437,7 +541,7 @@ function TypeBlock({ event, edit }: { event: EventDoc; edit?: EventEditControlle
       {/* What's included — inline-editable list (edit mode only). */}
       {edit ? (
         <View style={styles.sec}>
-          <SectionLabel>What's included</SectionLabel>
+          <SectionLabel onEdit={() => setEditIncluded((v) => !v)}>What's included</SectionLabel>
           <EditableList
             items={edit.included}
             onChangeAt={edit.setIncludedAt}
@@ -446,6 +550,7 @@ function TypeBlock({ event, edit }: { event: EventDoc; edit?: EventEditControlle
             addLabel="Add an item"
             placeholder="Something included"
             prefix="dot"
+            editing={editIncluded}
           />
         </View>
       ) : null}
@@ -466,7 +571,7 @@ function TypeBlock({ event, edit }: { event: EventDoc; edit?: EventEditControlle
 
       {edit ? (
         <View style={styles.sec}>
-          <SectionLabel>Line-up</SectionLabel>
+          <SectionLabel onEdit={() => setEditLineup((v) => !v)}>Line-up</SectionLabel>
           <EditableList
             items={edit.lineup.map((l) => l.title)}
             onChangeAt={edit.setLineupTitleAt}
@@ -476,6 +581,7 @@ function TypeBlock({ event, edit }: { event: EventDoc; edit?: EventEditControlle
             placeholder="What happens"
             prefix="index"
             itemTextStyle={styles.agTitle}
+            editing={editLineup}
           />
         </View>
       ) : lineup.length ? (
@@ -500,6 +606,8 @@ const styles = StyleSheet.create({
   slRow: { flexDirection: 'row', alignItems: 'baseline', marginBottom: 12 },
   sl: { fontFamily: MONO_BOLD, fontSize: 10, letterSpacing: 1.5, textTransform: 'uppercase', color: T3 },
   slAside: { marginLeft: 'auto', fontFamily: MONO, fontSize: 10, color: T3, letterSpacing: 0.6 },
+  slPen: { marginLeft: 'auto' },
+  slPenAfter: { marginLeft: 10 },
   sec: { paddingHorizontal: PAD, paddingTop: 26 },
 
   facts: { flexDirection: 'row', paddingHorizontal: PAD, paddingTop: 20 },
@@ -536,7 +644,8 @@ const styles = StyleSheet.create({
   tag: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, borderWidth: 1, borderColor: HAIR2, backgroundColor: SURFACE },
   tagText: { fontFamily: OUTFIT_MED, fontSize: 10, color: T1 },
 
-  aboutH: { fontFamily: SERIF, fontSize: 20, color: T0, letterSpacing: -0.2, marginBottom: 10 },
+  aboutHeadRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+  aboutH: { fontFamily: SERIF, fontSize: 20, color: T0, letterSpacing: -0.2 },
   p: { fontFamily: OUTFIT, fontSize: 14.5, lineHeight: 24, color: T1 },
 
   /* Getting-in (price) — edit mode only: a read-only display that taps through to the
@@ -559,6 +668,8 @@ const styles = StyleSheet.create({
   avt: { width: 42, height: 42, borderRadius: 21, overflow: 'hidden' },
   avtBig: { width: 50, height: 50, borderRadius: 25, overflow: 'hidden', marginBottom: 6 },
   avtPlain: { backgroundColor: 'transparent', borderWidth: 1, borderColor: T3, borderStyle: 'dashed' },
+  avtWrap: { position: 'relative' },
+  featPen: { position: 'absolute', top: -5, right: -5, width: 22, height: 22, borderRadius: 11, backgroundColor: BG, borderWidth: 1, borderColor: 'rgba(255,107,53,0.30)', alignItems: 'center', justifyContent: 'center' },
   avtTxt: { fontFamily: OUTFIT_BOLD, fontSize: 14, color: '#fff' },
   avtTxtBig: { fontFamily: OUTFIT_BOLD, fontSize: 15, color: '#fff' },
   pn: { flex: 1, minWidth: 0 },
@@ -567,7 +678,9 @@ const styles = StyleSheet.create({
   followChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, borderWidth: 1, borderColor: HAIR2, backgroundColor: SURFACE },
   followTxt: { fontFamily: OUTFIT_SEMI, fontSize: 12, color: T0 },
 
-  ppl: { gap: 16, paddingTop: 2, paddingRight: PAD },
+  ppl: { gap: 16, paddingTop: 7, paddingBottom: 2, paddingRight: PAD },
+  addFeat: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, height: 40, borderWidth: 1, borderStyle: 'dashed', borderColor: HAIR2, borderRadius: 11, marginTop: 4 },
+  addFeatTxt: { fontFamily: OUTFIT_SEMI, fontSize: 13, color: ORANGE },
   pcard: { width: 100, alignItems: 'center' },
   pcName: { fontFamily: OUTFIT_SEMI, fontSize: 12.5, color: T0, textAlign: 'center' },
   pcRole: { fontFamily: OUTFIT, fontSize: 10.5, color: T2, textAlign: 'center', marginTop: 2 },
@@ -584,6 +697,8 @@ const styles = StyleSheet.create({
   vName: { fontFamily: OUTFIT_SEMI, fontSize: 14.5, color: T0 },
   vSub: { fontFamily: OUTFIT, fontSize: 12.5, color: T2, lineHeight: 18, marginTop: 2 },
   dirBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: 'rgba(255,107,53,0.3)', borderRadius: 8 },
+  dirBtnRight: { alignSelf: 'flex-end' },
+  whereHead: { alignItems: 'flex-end', marginBottom: 6 },
   dirTxt: { fontFamily: OUTFIT_SEMI, fontSize: 12, color: ORANGE },
 
   kvV: { fontFamily: OUTFIT, fontSize: 13.5, color: T0, lineHeight: 20 },

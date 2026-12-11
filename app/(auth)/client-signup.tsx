@@ -6,10 +6,16 @@ import {
     View, Text, TextInput, Pressable, ActivityIndicator, Alert,
     Platform, ScrollView, KeyboardAvoidingView,
 } from 'react-native';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useRouter, Redirect } from 'expo-router';
 import { ChevronLeft, Check } from 'lucide-react-native';
 import authService from '@/services/authService';
 import { useAuthStore } from '@/stores/authStore';
+
+// The Client role is hidden from users for now, so this OTP signup screen is
+// unreachable: any direct hit (e.g. the /client-signup web URL) bounces to the
+// welcome/role picker. The screen is kept intact for when Client is reintroduced —
+// flip this to `true` (with app/(auth)/welcome.tsx + settings/role.tsx) to restore it.
+const CLIENT_SIGNUP_ENABLED = false;
 
 export default function ClientSignup() {
     const router = useRouter();
@@ -129,6 +135,10 @@ export default function ClientSignup() {
             setBusy(false);
         }
     };
+
+    if (!CLIENT_SIGNUP_ENABLED) {
+        return <Redirect href="/(auth)/welcome" />;
+    }
 
     return (
         <>

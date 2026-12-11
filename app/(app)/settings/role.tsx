@@ -14,6 +14,13 @@ const ROLES: { id: MarketRole; label: string; icon: React.ComponentType<{ size: 
     { id: 'artist', label: 'Artist', icon: Star, blurb: 'Find gigs from Creative Leads and get hired' },
 ];
 
+// The Client role is hidden from users for now — only Artist ⇄ Creative Lead are
+// user-selectable (new-user signup already omits Client: app/(auth)/welcome.tsx +
+// client-signup.tsx). Flip to `true` to let users switch INTO Client again. A user
+// who somehow already holds the Client role still sees it here, so they're never
+// trapped and can always switch out.
+const CLIENT_ROLE_ENABLED = false;
+
 export default function RoleSettings() {
     const router = useRouter();
     const queryClient = useQueryClient();
@@ -21,6 +28,11 @@ export default function RoleSettings() {
     const setAuth = useAuthStore((s) => s.setAuth);
     const [selected, setSelected] = useState<MarketRole>(currentRole);
     const [saving, setSaving] = useState(false);
+
+    // Hide Client unless re-enabled, or the viewer already holds it (escape hatch).
+    const roles = ROLES.filter(
+        (r) => r.id !== 'client' || CLIENT_ROLE_ENABLED || currentRole === 'client',
+    );
 
     const save = async () => {
         if (!selected || selected === currentRole) {
@@ -50,7 +62,7 @@ export default function RoleSettings() {
                     Your role decides which gigs you see and who sees yours. Switching is
                     reversible today — a cooling-off period will apply later.
                 </Text>
-                {ROLES.map((r) => {
+                {roles.map((r) => {
                     const active = selected === r.id;
                     const Icon = r.icon;
                     return (

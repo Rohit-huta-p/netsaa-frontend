@@ -9,6 +9,7 @@ import { SplitText } from 'gsap/SplitText';
 import useAuthStore from '@/stores/authStore';
 import AppLoadingScreen from '@/components/ui/AppLoadingScreen';
 import Footer from '@/components/Footer';
+import { LANDING_HERO_V2 } from '@/lib/constants';
 
 /**
  * Root route `/` — WEB ONLY (`index.web.tsx`).
@@ -26,6 +27,20 @@ import Footer from '@/components/Footer';
 if (typeof document !== 'undefined') {
   gsap.registerPlugin(ScrollTrigger, SplitText);
 }
+
+/**
+ * Hero version switch. Default = the LANDING_HERO_V2 build flag; a `?hero=v2` / `?hero=v1`
+ * query param overrides it per page load, so the new hero can be previewed live without a
+ * rebuild (the flag itself bakes in at build time). Web-only module scope — window is present.
+ */
+const HERO_V2: boolean = (() => {
+  if (typeof window !== 'undefined') {
+    const p = new URLSearchParams(window.location.search).get('hero');
+    if (p === 'v2') return true;
+    if (p === 'v1') return false;
+  }
+  return LANDING_HERO_V2;
+})();
 
 export default function Index() {
   const isHydrated = useAuthStore((s) => s.isHydrated);
@@ -49,6 +64,78 @@ export default function Index() {
  *   - stable hooks added to CTA anchors (`data-nav`/`data-cta`) for wiring.
  * Everything else is identical — fidelity is the goal.
  */
+// Current hero (unchanged) — the default when LANDING_HERO_V2 is off.
+const HERO_V1_HTML = `<!-- HERO -->
+<section class="hero">
+  <div class="grid-bg"></div>
+  <div class="glow g-rose"></div><div class="glow g-or1"></div><div class="glow g-or2"></div>
+  <div class="blob"></div>
+  <div class="hero-in">
+    <h1><span class="l1">THE STAGE IS</span><span class="l2">REVOLUTIONIZED</span></h1>
+    <p class="sub">Empowering India's performing artists with a transparent, direct, and professional ecosystem. No more WhatsApp calls, just your talent.</p>
+    <div class="cta">
+      <a class="btn btn-fill" href="#" data-cta="join">Join the waitlist</a>
+      <a class="btn btn-out" href="#" data-cta="gigs">Explore Gigs</a>
+    </div>
+    <div class="proof">
+      <div class="avatars">
+        <span class="av"><img src="/landing/imgContainer.jpg" alt=""></span>
+        <span class="av"><img src="/landing/imgContainer1.jpg" alt=""></span>
+        <span class="av"><img src="/landing/imgContainer2.jpg" alt=""></span>
+        <span class="av"><img src="/landing/imgContainer3.jpg" alt=""></span>
+      </div>
+      <span class="lbl">26M+ Aspiring Artists in India</span>
+    </div>
+  </div>
+</section>`;
+
+// Hero V2 — "NETSA · Every gig, every event — one tap." (ported from the stage-landing
+// locked hero). Copy-only hero on the dark-red textured backdrop; two ghost CTAs with
+// vertical-ticker words + peach chips. Shown when HERO_V2 is true.
+const HERO_V2_HTML = `<!-- HERO V2 (ported from stage-landing locked hero) -->
+<section class="lbp-sec">
+  <div class="lbp-bg" aria-hidden="true"></div>
+  <div class="lbp-copy">
+    <h1 class="sl-netsa">NETSA</h1>
+    <p class="sl-sub">Every gig, every event — <span class="g">one tap.</span></p>
+    <p class="sl-desc">Gigs, events, and the artists who make them — in one place. Find work, cast your show, sell tickets, and get paid. No middleman.</p>
+    <div class="sl-ctarow">
+      <a class="sl-cta ghost" href="#" data-cta="v2-gig" aria-label="Hire for or earn from a gig"><span class="tick" data-tick="1"></span><span class="fix em-chip">Gig</span>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      <a class="sl-cta ghost" href="#" data-cta="v2-events" aria-label="Find events"><span class="fix em-chip">Find events</span><span class="tick" data-tick="2"></span></a>
+    </div>
+    <div class="sl-notes"><span>Free to join</span><span>Instant payouts</span><span>Artists &amp; organizers</span></div>
+  </div>
+</section>`;
+
+// V2 hero styles (scoped to .lbp-* / .sl-* — never emitted when HERO_V2 is off).
+// Reuses the existing :root --serif/--sans/--peach/--ink/--grey; literals fill the rest.
+const HERO_V2_CSS = `
+  /* ============ HERO V2 — ported from the stage-landing locked hero ============ */
+  .lbp-sec{position:relative;z-index:0;min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(26px,4.6vh,50px);padding:clamp(96px,12vh,140px) clamp(20px,6vw,80px) clamp(76px,10vh,116px);overflow:hidden}
+  .lbp-bg{position:absolute;inset:0;z-index:0;background:#0a0505 url("/landing/hero-bg.webp") center/cover no-repeat}
+  .lbp-bg::after{content:"";position:absolute;inset:0;background:radial-gradient(95% 72% at 50% 26%,rgba(10,5,5,.42),rgba(8,6,7,.92) 82%)}
+  .lbp-copy{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;text-align:center;gap:13px;max-width:760px}
+  .sl-netsa{font-family:var(--serif);font-weight:700;line-height:.9;letter-spacing:.02em;color:#fff6ee;font-size:clamp(50px,8.6vw,114px);animation:sl-rise .9s .1s both}
+  .sl-sub{font-family:var(--serif);font-weight:400;line-height:1.18;letter-spacing:-.01em;color:rgba(255,246,238,.9);font-size:clamp(18px,2.5vw,30px);animation:sl-rise .9s .2s both}
+  .sl-sub .g{font-weight:700;font-style:italic;background:linear-gradient(120deg,#ffd49a,#ff9d4d 52%,#ff7a3c);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
+  .sl-desc{font-family:var(--sans);font-weight:400;font-size:clamp(14px,1.7vw,16px);line-height:1.6;color:var(--grey);animation:sl-rise .9s .28s both}
+  .sl-ctarow{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:6px;animation:sl-rise .9s .36s both}
+  .sl-cta{display:inline-flex;align-items:center;gap:8px;height:47px;padding:0 21px;border-radius:9999px;font-family:var(--sans);font-size:13.5px;font-weight:600;white-space:nowrap;text-decoration:none;cursor:pointer;transition:transform .35s cubic-bezier(.32,.72,0,1)}
+  .sl-cta>*{flex:none}
+  .sl-cta:hover{transform:translateY(-1px)}
+  .sl-cta .em-chip{display:inline-flex;align-items:center;padding:3px 11px;border-radius:9999px;font-weight:700;font-size:.92em;background:var(--peach);color:#1a0c04}
+  .sl-cta.ghost{background:transparent;border:none;color:var(--ink);box-shadow:inset 0 1px 0 rgba(255,236,214,.16),inset 0 -5px 9px rgba(0,0,0,.4),0 24px 80px 4px rgba(0,0,0,.5),0 10px 34px 0 rgba(0,0,0,.45)}
+  .sl-cta.ghost:hover{transform:translateY(-2px);box-shadow:inset 0 1px 0 rgba(255,236,214,.2),inset 0 -5px 9px rgba(0,0,0,.4),0 34px 100px 10px rgba(0,0,0,.55),0 14px 44px 2px rgba(0,0,0,.5)}
+  .sl-notes{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;font-family:var(--sans);font-weight:500;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#8a857c;animation:sl-rise .9s .44s both}
+  .sl-notes span{border:1px solid rgba(245,245,245,.12);border-radius:9999px;padding:7px 13px}
+  .tick{display:inline-block;overflow:hidden;position:relative}
+  .tick-list{display:flex;flex-direction:column}
+  .tick-item{display:block;white-space:nowrap}
+  @keyframes sl-rise{from{opacity:0;transform:translateY(20px);filter:blur(5px)}to{opacity:1;transform:none;filter:none}}
+  @media (prefers-reduced-motion:reduce){.sl-netsa,.sl-sub,.sl-desc,.sl-ctarow,.sl-notes{animation-duration:1ms!important}}
+`;
+
 const PAGE_HTML = `
 <style>
   /* ============================================================
@@ -356,6 +443,7 @@ const PAGE_HTML = `
   .wl-again:hover{color:var(--ink)}
   @media(prefers-reduced-motion:reduce){.wl-card{transition:none}}
   @media(max-width:520px){.wl-roles{grid-template-columns:1fr}.wl-card{padding:28px 22px 22px}.wl-h{font-size:27px}}
+${HERO_V2 ? HERO_V2_CSS : ''}
 </style>
 
 <!-- NAV -->
@@ -365,29 +453,7 @@ const PAGE_HTML = `
   <a class="nav-cta" href="#" data-nav="join">Join the waitlist</a>
 </nav>
 
-<!-- HERO -->
-<section class="hero">
-  <div class="grid-bg"></div>
-  <div class="glow g-rose"></div><div class="glow g-or1"></div><div class="glow g-or2"></div>
-  <div class="blob"></div>
-  <div class="hero-in">
-    <h1><span class="l1">THE STAGE IS</span><span class="l2">REVOLUTIONIZED</span></h1>
-    <p class="sub">Empowering India's performing artists with a transparent, direct, and professional ecosystem. No more WhatsApp calls, just your talent.</p>
-    <div class="cta">
-      <a class="btn btn-fill" href="#" data-cta="join">Join the waitlist</a>
-      <a class="btn btn-out" href="#" data-cta="gigs">Explore Gigs</a>
-    </div>
-    <div class="proof">
-      <div class="avatars">
-        <span class="av"><img src="/landing/imgContainer.jpg" alt=""></span>
-        <span class="av"><img src="/landing/imgContainer1.jpg" alt=""></span>
-        <span class="av"><img src="/landing/imgContainer2.jpg" alt=""></span>
-        <span class="av"><img src="/landing/imgContainer3.jpg" alt=""></span>
-      </div>
-      <span class="lbl">26M+ Aspiring Artists in India</span>
-    </div>
-  </div>
-</section>
+${HERO_V2 ? HERO_V2_HTML : HERO_V1_HTML}
 
 <!-- ROLE SPOTLIGHT: find talent / clients / work -->
 <section class="roles rv3sec">
@@ -829,6 +895,57 @@ function WebLanding() {
         openWaitlist(card ? (card.classList.contains('rc1') ? 'Client' : card.classList.contains('rc2') ? 'Creative Lead' : 'Artist') : null);
       });
       wireTo('[data-cta="gigs"]', (e) => { e.preventDefault(); router.push('/(auth)/welcome'); });
+
+      // 3b. Hero V2 (flag / ?hero=v2): build the two vertical-ticker CTA words, then point
+      //     both CTAs at the waitlist modal (consistent with the rest of this pre-launch page).
+      if (HERO_V2) {
+        const reduceMotion =
+          typeof window !== 'undefined' && !!window.matchMedia &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const makeTicker = (slot: HTMLElement | null, words: string[], interval: number, delay: number) => {
+          if (!slot) return;
+          const list = document.createElement('span');
+          list.className = 'tick-list';
+          words.concat([words[0]]).forEach((w) => {
+            const it = document.createElement('span');
+            it.className = 'tick-item';
+            it.textContent = w;
+            list.appendChild(it);
+          });
+          slot.appendChild(list);
+          let maxW = 0;
+          Array.prototype.forEach.call(list.children, (it: HTMLElement) => { if (it.offsetWidth > maxW) maxW = it.offsetWidth; });
+          const h = (list.children[0] as HTMLElement).offsetHeight;
+          slot.style.width = `${maxW}px`;
+          slot.style.height = `${h}px`;
+          if (reduceMotion) return;
+          let idx = 0;
+          const go = () => {
+            idx++;
+            list.style.transition = 'transform .55s cubic-bezier(.76,0,.24,1)';
+            list.style.transform = `translateY(${-idx * h}px)`;
+            if (idx === words.length) {
+              const r = setTimeout(() => { list.style.transition = 'none'; idx = 0; list.style.transform = 'translateY(0)'; }, 580);
+              timers.push(r);
+            }
+          };
+          const begin = () => {
+            const id = setInterval(go, interval);
+            cleanups.push(() => clearInterval(id));
+          };
+          if (delay) { const t = setTimeout(begin, delay); timers.push(t); } else begin();
+        };
+        const startTickers = () => {
+          makeTicker(document.querySelector('[data-tick="1"]') as HTMLElement | null, ['Hire for a', 'Earn from a'], 2600, 0);
+          makeTicker(document.querySelector('[data-tick="2"]') as HTMLElement | null, ['workshop', 'audition', 'masterclass', 'open mic', 'meetup', 'competition'], 2200, 900);
+        };
+        // Measure after the webfonts load, or the ticker slot widths come out wrong.
+        const docFonts = (document as unknown as { fonts?: { ready?: Promise<unknown> } }).fonts;
+        if (docFonts && docFonts.ready) docFonts.ready.then(startTickers);
+        else startTickers();
+        wireTo('[data-cta="v2-gig"]', (e) => { e.preventDefault(); openWaitlist(null); });
+        wireTo('[data-cta="v2-events"]', (e) => { e.preventDefault(); openWaitlist(null); });
+      }
 
       // 4. Discover (.disc): filter tabs (scripts inside dangerouslySetInnerHTML
       //    don't execute, so the tab filtering is wired here).

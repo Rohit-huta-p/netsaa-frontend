@@ -109,3 +109,16 @@ export const EVENT_WAITLIST_ENABLED = false;
 export const EVENT_EDIT_IN_PREVIEW =
   process.env.EXPO_PUBLIC_EVENT_EDIT_IN_PREVIEW === '1' ||
   process.env.EXPO_PUBLIC_EVENT_EDIT_IN_PREVIEW === 'true';
+
+/**
+ * Landing hero V2 — swaps the web landing's opening hero (app/index.web.tsx) for the
+ * "NETSA · Every gig, every event — one tap." hero (ported from the stage-landing mockup):
+ * big Playfair wordmark, gold-accent tagline, two ghost CTAs with vertical-ticker words +
+ * peach chips, on the dark-red textured backdrop. Ships OFF — the current
+ * "THE STAGE IS REVOLUTIONIZED" hero stays the default. Flip on per build with
+ * EXPO_PUBLIC_LANDING_HERO_V2=1, or preview live without a rebuild via the `?hero=v2`
+ * query param (`?hero=v1` forces the old hero). Web-only; native skips the landing.
+ */
+export const LANDING_HERO_V2 =
+  process.env.EXPO_PUBLIC_LANDING_HERO_V2 === '1' ||
+  process.env.EXPO_PUBLIC_LANDING_HERO_V2 === 'true';

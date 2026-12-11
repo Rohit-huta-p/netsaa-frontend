@@ -11,7 +11,7 @@ import { useRef, useState } from 'react';
 import { View, Text, Pressable, Linking, StyleSheet, ScrollView } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import {
-  BadgeCheck, MapPin, Video, Lock, Navigation, UserPlus, Play, Pencil, Plus,
+  BadgeCheck, Video, UserPlus, Play, Pencil, Plus,
 } from 'lucide-react-native';
 import type { EventDoc } from '@/services/eventService';
 import type { MediaViewerItem } from '@/components/profile/MediaViewer';
@@ -21,6 +21,7 @@ import {
 import InlineEdit, { type InlineEditHandle } from './edit/InlineEdit';
 import EditableList from './edit/EditableList';
 import FeaturingSheet from './edit/FeaturingSheet';
+import WhereMap from './WhereMap';
 import type { EventEditController } from './edit/useEventEdit';
 import type { SheetKey } from './edit/HostOnlyZone';
 
@@ -330,55 +331,44 @@ export default function EventDetailV3Body({ event, goingCount = 0, goingNames = 
         </View>
       ) : null}
 
-      {/* ═══ WHERE / ONLINE ═══ (label removed; edit pencil top-right → Date & location sheet) */}
+      {/* ═══ WHERE / ONLINE ═══ (no label). Online keeps the card (+ head-row edit pencil);
+          physical & hidden-address are the map-led WhereMap (its own overlay pencil). */}
       <View style={styles.sec}>
-        {edit && onOpenHostSheet ? (
-          <View style={styles.whereHead}>
-            <Pressable
-              onPress={() => onOpenHostSheet('whenwhere')}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Edit location"
-            >
-              <Pencil size={11} color={ORANGE} strokeWidth={2} />
-            </Pressable>
-          </View>
-        ) : null}
         {online ? (
-          <View style={styles.venue}>
-            <Video size={16} color={T1} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.vName}>Online · {loc?.onlinePlatform || 'link shared'}</Text>
-              <Text style={styles.vSub}>The join link unlocks before it starts. We’ll email and notify you.</Text>
-            </View>
-          </View>
-        ) : (loc as any)?.hideAddress ? (
-          <View style={styles.venue}>
-            <Lock size={16} color={T1} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.vName}>{(loc as any)?.city || 'Address shared on approval'}</Text>
-              <Text style={styles.vSub}>The exact address is shared once you’re approved.</Text>
-            </View>
-          </View>
-        ) : (
-          <View style={styles.venueCol}>
+          <>
+            {edit && onOpenHostSheet ? (
+              <View style={styles.whereHead}>
+                <Pressable
+                  onPress={() => onOpenHostSheet('whenwhere')}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Edit location"
+                >
+                  <Pencil size={11} color={ORANGE} strokeWidth={2} />
+                </Pressable>
+              </View>
+            ) : null}
             <View style={styles.venue}>
-              <MapPin size={16} color={T1} />
+              <Video size={16} color={T1} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.vName}>{loc?.venueName || 'Venue TBA'}</Text>
-                <Text style={styles.vSub}>{[loc?.address, (loc as any)?.city].filter(Boolean).join(', ')}</Text>
+                <Text style={styles.vName}>Online · {loc?.onlinePlatform || 'link shared'}</Text>
+                <Text style={styles.vSub}>The join link unlocks before it starts. We’ll email and notify you.</Text>
               </View>
             </View>
-            {loc?.address || loc?.venueName ? (
-              <Pressable
-                style={[styles.dirBtn, styles.dirBtnRight]}
-                onPress={() => Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(loc.address || loc.venueName || '')}`)}
-              >
-                <Navigation size={13} color={ORANGE} />
-                <Text style={styles.dirTxt}>Directions</Text>
-              </Pressable>
-            ) : null}
-          </View>
+          </>
+        ) : (
+          <WhereMap
+            venueName={loc?.venueName}
+            address={loc?.address}
+            city={(loc as any)?.city}
+            hideAddress={(loc as any)?.hideAddress}
+            onEdit={edit && onOpenHostSheet ? () => onOpenHostSheet('whenwhere') : undefined}
+            onDirections={
+              !(loc as any)?.hideAddress && (loc?.address || loc?.venueName)
+                ? () => Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(loc?.address || loc?.venueName || '')}`)
+                : undefined
+            }
+          />
         )}
       </View>
 
@@ -692,14 +682,10 @@ const styles = StyleSheet.create({
   agTitle: { fontFamily: OUTFIT_MED, fontSize: 14, color: T0 },
   agSub: { fontFamily: OUTFIT, fontSize: 12, color: T2, marginTop: 2, lineHeight: 17 },
 
-  venueCol: { gap: 12 },
   venue: { flexDirection: 'row', gap: 11, alignItems: 'flex-start', padding: 14, borderWidth: 1, borderColor: HAIR2, borderRadius: 14, backgroundColor: SURFACE },
   vName: { fontFamily: OUTFIT_SEMI, fontSize: 14.5, color: T0 },
   vSub: { fontFamily: OUTFIT, fontSize: 12.5, color: T2, lineHeight: 18, marginTop: 2 },
-  dirBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: 'rgba(255,107,53,0.3)', borderRadius: 8 },
-  dirBtnRight: { alignSelf: 'flex-end' },
   whereHead: { alignItems: 'flex-end', marginBottom: 6 },
-  dirTxt: { fontFamily: OUTFIT_SEMI, fontSize: 12, color: ORANGE },
 
   kvV: { fontFamily: OUTFIT, fontSize: 13.5, color: T0, lineHeight: 20 },
 

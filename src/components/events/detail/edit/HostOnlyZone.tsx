@@ -10,7 +10,7 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, TextInput } from 'react-native';
 import dayjs from 'dayjs';
-import { EyeOff, Shapes, DoorOpen, Clock, MessageSquare, Users, ShieldAlert, Eye, RotateCcw, Pencil, ChevronRight, X, CalendarDays, Ticket, Tag, Images } from 'lucide-react-native';
+import { EyeOff, Shapes, DoorOpen, Clock, MessageSquare, Users, ShieldAlert, Eye, RotateCcw, Pencil, ChevronRight, CalendarDays, Ticket, Tag, Images } from 'lucide-react-native';
 import { useComposerStoreV4 } from '../../composer/v4/useComposerStoreV4';
 import { useComposerVideoPoll } from '../../composer/v4/useComposerVideoPoll';
 import { presetFor } from '../../composer/v4/eventTypePresets';
@@ -167,8 +167,8 @@ const HostOnlyZone = forwardRef<HostOnlyZoneHandle, { host: HostEditController; 
           <Text style={[s.rowValue, !deadlineIso && s.rowValueDim]}>{deadlineLabel}</Text>
         </Pressable>
         {deadlineIso ? (
-          <Pressable hitSlop={8} onPress={() => host.saveDeadline(null)} style={s.clearBtn} accessibilityRole="button" accessibilityLabel="Remove deadline">
-            <X size={14} color={C.dim} />
+          <Pressable hitSlop={8} onPress={() => host.saveDeadline(null)} style={s.removeBtn} accessibilityRole="button" accessibilityLabel="Remove deadline">
+            <Text style={s.removeTxt}>Remove</Text>
           </Pressable>
         ) : null}
         <Pressable hitSlop={8} onPress={() => setCalOpen(true)} accessibilityRole="button" accessibilityLabel="Pick a deadline">
@@ -276,8 +276,9 @@ const s = StyleSheet.create({
   rowLabel: { fontFamily: F.semibold, fontSize: 13.5, color: C.t2 },
   rowValue: { fontFamily: F.body, fontSize: 12, color: C.t4, marginTop: 3 },
   rowValueDim: { color: C.dim2 },
-  clearBtn: { width: 26, height: 26, borderRadius: 13, backgroundColor: C.card2, alignItems: 'center', justifyContent: 'center' },
-  capBox: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.card2, borderWidth: 1, borderColor: C.border2, borderRadius: R.md, paddingHorizontal: 11, height: 40, minWidth: 94 },
+  removeBtn: { paddingHorizontal: 11, height: 28, borderRadius: 14, backgroundColor: C.card2, alignItems: 'center', justifyContent: 'center' },
+  removeTxt: { fontFamily: F.semibold, fontSize: 11.5, color: C.dim, letterSpacing: 0.2 },
+  capBox: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.card2, borderWidth: 1, borderColor: C.border2, borderRadius: R.md, paddingHorizontal: 11, height: 40, width: 108, flexShrink: 0 },
   capInput: { flex: 1, fontFamily: F.semibold, fontSize: 15, color: C.t1, padding: 0, textAlign: 'right', minWidth: 28 },
   capSuffix: { fontFamily: F.body, fontSize: 12, color: C.dim },
   foot: { fontFamily: F.mono, fontSize: 9.5, letterSpacing: 0.5, color: C.dim2, textAlign: 'center', marginTop: 8, marginBottom: 4 },

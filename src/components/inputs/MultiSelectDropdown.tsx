@@ -9,7 +9,7 @@
 // for the gig-form Performer type.
 
 import React, { useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { ChevronDown, Check, X } from 'lucide-react-native';
 import { SURFACE, BORDER, ACCENT, TEXT, FONT, RADIUS } from '@/constants/formTokens';
 
@@ -72,7 +72,7 @@ export function MultiSelectDropdown({
             onPress={() => setOpen(false)}
             accessibilityLabel="Close menu"
           />
-          <View style={s.panel}>
+          <ScrollView style={s.panel} nestedScrollEnabled>
           {opts.map((o, i) => {
             const on = value.includes(o.value);
             return (
@@ -90,7 +90,7 @@ export function MultiSelectDropdown({
               </Pressable>
             );
           })}
-          </View>
+          </ScrollView>
         </>
       )}
 
@@ -133,6 +133,7 @@ const s = StyleSheet.create({
   scrim: { position: 'absolute', top: -1000, bottom: -1000, left: -1000, right: -1000, zIndex: 40 },
   panel: {
     marginTop: 8,
+    maxHeight: 280,
     backgroundColor: SURFACE.sheet,
     borderWidth: 1,
     borderColor: BORDER.default,

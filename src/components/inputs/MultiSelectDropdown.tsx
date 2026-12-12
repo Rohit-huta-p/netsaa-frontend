@@ -73,23 +73,23 @@ export function MultiSelectDropdown({
             accessibilityLabel="Close menu"
           />
           <ScrollView style={s.panel} nestedScrollEnabled>
-          {opts.map((o, i) => {
-            const on = value.includes(o.value);
-            return (
-              <Pressable
-                key={o.value}
-                style={[s.row, i === opts.length - 1 && s.rowLast]}
-                onPress={() => toggle(o.value)}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: on }}
-              >
-                <Text style={[s.rowTxt, on && s.rowTxtOn]}>{o.label}</Text>
-                <View style={[s.box, on && s.boxOn]}>
-                  {on && <Check size={12} color={TEXT.onAccent} />}
-                </View>
-              </Pressable>
-            );
-          })}
+            {opts.map((o, i) => {
+              const on = value.includes(o.value);
+              return (
+                <Pressable
+                  key={o.value}
+                  style={[s.row, i === opts.length - 1 && s.rowLast]}
+                  onPress={() => toggle(o.value)}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: on }}
+                >
+                  <Text style={[s.rowTxt, on && s.rowTxtOn]}>{o.label}</Text>
+                  <View style={[s.box, on && s.boxOn]}>
+                    {on && <Check size={12} color={TEXT.onAccent} />}
+                  </View>
+                </Pressable>
+              );
+            })}
           </ScrollView>
         </>
       )}
@@ -133,7 +133,7 @@ const s = StyleSheet.create({
   scrim: { position: 'absolute', top: -1000, bottom: -1000, left: -1000, right: -1000, zIndex: 40 },
   panel: {
     marginTop: 8,
-    maxHeight: 280,
+    maxHeight: 200,
     backgroundColor: SURFACE.sheet,
     borderWidth: 1,
     borderColor: BORDER.default,

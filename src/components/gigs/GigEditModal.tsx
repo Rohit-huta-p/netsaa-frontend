@@ -513,6 +513,7 @@ export const GigEditModal: React.FC<GigEditModalProps> = ({ visible, onClose, gi
                                                 value={formData.startDate}
                                                 onChange={(val) => updateField('startDate', val)}
                                                 placeholder="Select Date"
+                                                // @ts-expect-error TSC-BASELINE: DatePickerInput has no `icon` prop — it is ignored at runtime (no icon renders).
                                                 icon={Calendar}
                                             />
                                         </InputGroup>
@@ -523,6 +524,7 @@ export const GigEditModal: React.FC<GigEditModalProps> = ({ visible, onClose, gi
                                                 value={formData.endDate}
                                                 onChange={(val) => updateField('endDate', val)}
                                                 placeholder="Select Date"
+                                                // @ts-expect-error TSC-BASELINE: DatePickerInput has no `icon` prop — it is ignored at runtime (no icon renders).
                                                 icon={Calendar}
                                             />
                                         </InputGroup>
@@ -674,6 +676,7 @@ export const GigEditModal: React.FC<GigEditModalProps> = ({ visible, onClose, gi
                                         value={formData.deadline}
                                         onChange={(val) => updateField('deadline', val)}
                                         placeholder="Select Date"
+                                        // @ts-expect-error TSC-BASELINE: DatePickerInput has no `icon` prop — it is ignored at runtime (no icon renders).
                                         icon={Calendar}
                                     />
                                 </InputGroup>

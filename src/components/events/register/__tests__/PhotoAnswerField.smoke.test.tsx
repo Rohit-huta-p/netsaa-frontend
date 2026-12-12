@@ -5,7 +5,8 @@ import PhotoAnswerField from '../PhotoAnswerField';
 // jest hoists these factories above the imports, so referenced vars must be
 // `mock`-prefixed (babel-plugin-jest-hoist allowlist).
 const mockUploadWithRetry = jest.fn();
-const mockValidate = jest.fn(() => ({ valid: true }));
+// Typed so the `(...args)` spread below compiles and tests can return `{ valid: false, error }`.
+const mockValidate = jest.fn<{ valid: boolean; error?: string }, any[]>(() => ({ valid: true }));
 const mockRequestPerm = jest.fn(() => Promise.resolve({ granted: true }));
 const mockLaunch = jest.fn();
 

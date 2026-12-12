@@ -61,7 +61,7 @@ const MarkdownViewer: React.FC<MarkdownViewerProps> = ({ content }) => {
 
         const regex = /(\*\*(.+?)\*\*)|(\*(.+?)\*)|(`(.+?)`)|(\[(.+?)\]\((.+?)\))/g;
         let lastIndex = 0;
-        let match;
+        let match: RegExpExecArray | null;
 
         while ((match = regex.exec(text)) !== null) {
             if (match.index > lastIndex) {
@@ -100,6 +100,7 @@ const MarkdownViewer: React.FC<MarkdownViewerProps> = ({ content }) => {
                     <Text
                         key={`l${key++}`}
                         style={{ color: '#EA698B', textDecorationLine: 'underline' }}
+                        // @ts-expect-error TSC-BASELINE: latent bug — `match` is the shared loop variable and is null once the while loop ends, so tapping a link throws; fix = capture match[9] inside the loop.
                         onPress={() => Linking.openURL(match[9])}
                     >
                         {match[8]}

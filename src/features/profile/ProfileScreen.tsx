@@ -931,7 +931,7 @@ function ConnectionRequestSheet({ recipientName, isLoading, onSend, onClose }: {
 type ActionKey = 'remove' | 'withdraw' | 'block' | 'block_report';
 
 function ConnectionActionMenu({ status, recipientName, onClose, onAction }: {
-    status: 'none' | 'pending' | 'connected';
+    status: ReturnType<typeof useConnectionStatus>['connectionStatus'];
     recipientName: string;
     onClose: () => void;
     onAction: (a: ActionKey) => void;

@@ -67,7 +67,7 @@ export default function TrustSection() {
         <View style={styles.tierTrack}>
           {/* Gradient line behind */}
           <LinearGradient
-            colors={TIERS.map(t => t.color)}
+            colors={TIERS.map(t => t.color) as [string, string, ...string[]]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.tierLine}

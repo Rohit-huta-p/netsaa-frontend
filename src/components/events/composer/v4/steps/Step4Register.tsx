@@ -41,7 +41,7 @@ export default function Step4Register() {
 
   return (
     <View>
-      {/* The header already asks "How do people get in?" — go straight to the choice. */}
+      {/* The step headline already asks "How do people get in?" — go straight to the choice. */}
       <View style={st.doors}>
         {DOORS.map((d) => {
           const on = form.door === d.key;

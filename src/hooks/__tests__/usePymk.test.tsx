@@ -10,7 +10,15 @@ jest.mock('@/services/pymkService', () => ({
   },
 }));
 
-// usePymk now gates `enabled` on the SEARCH_SERVICE_ENABLED kill-switch (off by
+// usePymk now keys/gates on the signed-in viewer; provide one.
+jest.mock('@/stores/authStore', () => {
+  const state = { user: { _id: 'me1' }, accessToken: 't' };
+  const useAuthStore: any = () => state;
+  useAuthStore.getState = () => state;
+  return { useAuthStore };
+});
+
+// usePymk also gates `enabled` on the SEARCH_SERVICE_ENABLED kill-switch (off by
 // default, since pymkService hits search-service). Force it on so this test
 // exercises the enabled fetch behaviour.
 jest.mock('@/lib/constants', () => ({

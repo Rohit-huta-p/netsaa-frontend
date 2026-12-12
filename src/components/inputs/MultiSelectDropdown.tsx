@@ -62,9 +62,17 @@ export function MultiSelectDropdown({
         />
       </Pressable>
 
-      {/* Dropdown — a list of options with a checkbox each */}
+      {/* Dropdown — options list. A full-bleed invisible scrim behind the
+          panel closes it on any outside tap (an inline panel can't catch
+          outside taps on its own — mirrors PageCompensation's unit selector). */}
       {open && (
-        <View style={s.panel}>
+        <>
+          <Pressable
+            style={s.scrim}
+            onPress={() => setOpen(false)}
+            accessibilityLabel="Close menu"
+          />
+          <View style={s.panel}>
           {opts.map((o, i) => {
             const on = value.includes(o.value);
             return (
@@ -82,7 +90,8 @@ export function MultiSelectDropdown({
               </Pressable>
             );
           })}
-        </View>
+          </View>
+        </>
       )}
 
       {/* Selected pills — below the field, tap to remove */}
@@ -121,6 +130,7 @@ const s = StyleSheet.create({
   fieldOpen: { borderColor: ACCENT.border40 },
   ph: { fontFamily: FONT.regular, fontSize: 14, color: TEXT.placeholder },
   value: { fontFamily: FONT.regular, fontSize: 14, color: TEXT.value },
+  scrim: { position: 'absolute', top: -1000, bottom: -1000, left: -1000, right: -1000, zIndex: 40 },
   panel: {
     marginTop: 8,
     backgroundColor: SURFACE.sheet,
@@ -128,6 +138,7 @@ const s = StyleSheet.create({
     borderColor: BORDER.default,
     borderRadius: RADIUS.well,
     overflow: 'hidden',
+    zIndex: 50,
   },
   row: {
     flexDirection: 'row',

@@ -109,16 +109,20 @@ export default function Page1Identity({
         </View>
       </InputGroup>
 
-      {/* Performer type */}
-      <InputGroup label="Performer type" subtitle={`Multi-select, up to ${MAX_TYPES}`} required>
-        <MultiSelectDropdown
-          options={PERFORMER_TYPES}
-          value={value.artistTypes ?? []}
-          onChange={handleArtistTypesChange}
-          placeholder="Choose performer types"
-          accessibilityLabel="Performer types"
-        />
-      </InputGroup>
+      {/* Performer type — lifted above later siblings (Headcount, Title) so the
+          dropdown's outside-tap scrim covers them too (mirrors PageCompensation's
+          amountGroup zIndex). */}
+      <View style={{ zIndex: 10 }}>
+        <InputGroup label="Performer type" subtitle={`Multi-select, up to ${MAX_TYPES}`} required>
+          <MultiSelectDropdown
+            options={PERFORMER_TYPES}
+            value={value.artistTypes ?? []}
+            onChange={handleArtistTypesChange}
+            placeholder="Choose performer types"
+            accessibilityLabel="Performer types"
+          />
+        </InputGroup>
+      </View>
 
       {/* Headcount — quick-pick tiles, "6+" reveals a numeric field */}
       <InputGroup label={`How many ${unit}?`} required>

@@ -10,6 +10,13 @@ jest.mock('@/services/similarService', () => ({
   },
 }));
 
+// useSimilar now gates `enabled` on the SEARCH_SERVICE_ENABLED kill-switch (off
+// by default). Force it on so these tests exercise the enabled fetch behaviour.
+jest.mock('@/lib/constants', () => ({
+  ...jest.requireActual('@/lib/constants'),
+  SEARCH_SERVICE_ENABLED: true,
+}));
+
 const makeWrapper = () => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return ({ children }: { children: React.ReactNode }) => (

@@ -57,6 +57,34 @@ export const SOCKET_URL = url('https://netsaa-backend.onrender.com', ':5001');
 export const API_GIGS_URL = url('https://netsaa-gigs-service.onrender.com/v1', ':5002/v1');
 export const API_EVENTS_URL = url('https://netsaa-events-service.onrender.com', ':5010');
 export const API_SEARCH_URL = url('https://netsaa-search-service.onrender.com', ':5003');
+
+/**
+ * Master kill-switch for every surface that talks to the search-service
+ * (API_SEARCH_URL / netsaa-search-service). MVP: OFF — the service is being
+ * turned off to cut hosting cost, so the app must make ZERO network calls to it.
+ *
+ * When false, these four features are hidden (components kept, not deleted, so
+ * the whole thing is reversible by flipping this flag):
+ *   1. Global /search screen (useSearchPeople/Gigs/Events) + its Navbar entries
+ *   2. Navbar typeahead/preview dropdown (useSearchPreview / useSearchTypeahead)
+ *   3. PYMK rails that hit search-service — the Network "Discover people"
+ *      carousel (usePymk → pymkService /discover/pymk). NB the search-board
+ *      PymkRail uses connectionService.getPYMK → users-service, NOT this service.
+ *   4. Similar artists rail + see-all page (useSimilar → /discover/similar)
+ *   (plus the event composer's "Featuring" people-pick, which shares
+ *    useSearchPeople — the plain-name + invite fallback still works.)
+ *
+ * The guarantee lives at the React Query layer: every search-service hook ANDs
+ * its `enabled` with this flag, so no request can fire regardless of UI. The
+ * entry-point UI is hidden on top so there are no dead affordances.
+ *
+ * Flip on per build with EXPO_PUBLIC_SEARCH_SERVICE_ENABLED=1 (and bring the
+ * search-service back up) to restore all of the above. Mirrors the
+ * EVENT_WAITLIST_ENABLED / EVENT_EDIT_IN_PREVIEW park patterns above/below.
+ */
+export const SEARCH_SERVICE_ENABLED =
+  process.env.EXPO_PUBLIC_SEARCH_SERVICE_ENABLED === '1' ||
+  process.env.EXPO_PUBLIC_SEARCH_SERVICE_ENABLED === 'true';
 // NOTE: media-service's Render public URL is netsaa-backend-yvy9, NOT netsaa-media-service
 // (that host has no service behind it). Don't "correct" this back without checking Render.
 export const API_MEDIA_URL = url('https://netsaa-backend-yvy9.onrender.com/v1', ':5004/v1');
@@ -81,3 +109,16 @@ export const EVENT_WAITLIST_ENABLED = false;
 export const EVENT_EDIT_IN_PREVIEW =
   process.env.EXPO_PUBLIC_EVENT_EDIT_IN_PREVIEW === '1' ||
   process.env.EXPO_PUBLIC_EVENT_EDIT_IN_PREVIEW === 'true';
+
+/**
+ * Landing hero V2 — swaps the web landing's opening hero (app/index.web.tsx) for the
+ * "NETSA · Every gig, every event — one tap." hero (ported from the stage-landing mockup):
+ * big Playfair wordmark, gold-accent tagline, two ghost CTAs with vertical-ticker words +
+ * peach chips, on the dark-red textured backdrop. Ships OFF — the current
+ * "THE STAGE IS REVOLUTIONIZED" hero stays the default. Flip on per build with
+ * EXPO_PUBLIC_LANDING_HERO_V2=1, or preview live without a rebuild via the `?hero=v2`
+ * query param (`?hero=v1` forces the old hero). Web-only; native skips the landing.
+ */
+export const LANDING_HERO_V2 =
+  process.env.EXPO_PUBLIC_LANDING_HERO_V2 === '1' ||
+  process.env.EXPO_PUBLIC_LANDING_HERO_V2 === 'true';

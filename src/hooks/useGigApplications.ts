@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import gigService from '../services/gigService';
+import { queryKeys } from '../constants/queryKeys';
 
 export const useGigApplications = (gigId: string) => {
     return useQuery({
@@ -26,8 +27,18 @@ export const useUpdateApplicationStatus = () => {
             paymentMethod?: 'on_platform' | 'off_platform';
         }) => gigService.updateApplicationStatus(applicationId, status, paymentMethod),
         onSuccess: (_, variables) => {
-            // Invalidate all gig application queries or specific ones
+            // A status change (shortlist / hire / reject / remove-hire) also flips
+            // the gig itself on the backend (hire → auto-close when filled;
+            // remove-hire → reopen a closed gig) and moves the applicant between
+            // the status-filtered inbox buckets. Invalidating only
+            // ['gigApplications'] left the owner-hub gig-status pill + applicant
+            // counts stale for up to the query staleTime. Also invalidate the
+            // applicants inbox, the organizer gig list, and gig detail so the hub
+            // and detail reflect the new state immediately (Gig-QA blocker #8).
             queryClient.invalidateQueries({ queryKey: ['gigApplications'] });
+            queryClient.invalidateQueries({ queryKey: queryKeys.hirer.applicants() });
+            queryClient.invalidateQueries({ queryKey: queryKeys.hirer.postedGigs() });
+            queryClient.invalidateQueries({ queryKey: ['gigs', 'detail'] });
         },
     });
 };

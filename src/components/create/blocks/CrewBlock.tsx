@@ -65,7 +65,7 @@ export default function CrewBlock({ value, onChange }: CrewBlockProps) {
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#0F0F12', borderRadius: 16, padding: 20, borderWidth: 1, borderColor: '#1F1F23', marginVertical: 8, gap: 16 },
+  card: { backgroundColor: '#1C1C23', borderRadius: 16, padding: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', marginVertical: 8, gap: 16 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headerLabel: { fontFamily: 'Outfit-SemiBold', fontSize: 14, color: '#FBBF24', textTransform: 'uppercase', letterSpacing: 0.5 },
   checkbox: { flexDirection: 'row', alignItems: 'center', gap: 10 },

@@ -240,4 +240,84 @@ describe('useEventEdit', () => {
     expect(body).toHaveProperty('durationKind', 'h3');
     expect(body).toHaveProperty('endsAt', '2026-06-03T12:00:00.000Z'); // escorted → multi-day end not collapsed
   });
+
+  // ── Featuring (people) ──
+
+  it('adding a performer sends { people } and preserves a JOINED performer', async () => {
+    const ev = { ...baseEvent(), people: [
+      { displayName: 'Joined Jo', role: 'dancer', invite: { status: 'joined' } },
+    ] };
+    const { result } = renderHook(() => useEventEdit('evt-1', ev as any), { wrapper });
+    act(() => result.current.controller.addPersonPicked({ userId: 'u-new', displayName: 'Nova' }));
+    await flush();
+    const [, body] = mockUpdate.mock.calls[0];
+    expect(body.people[1]).toMatchObject({ displayName: 'Nova' });
+    // the joined performer must NOT be flattened to a plain person by the round-trip
+    expect(body.people[0].invite).toEqual({ status: 'joined' });
+  });
+
+  it('addPersonPlain ignores an empty name and does not save', async () => {
+    const { result } = renderHook(() => useEventEdit('evt-1', baseEvent() as any), { wrapper });
+    act(() => result.current.controller.addPersonPlain('   '));
+    await flush();
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it('addPersonPlain adds a named guest and saves { people }', async () => {
+    const { result } = renderHook(() => useEventEdit('evt-1', baseEvent() as any), { wrapper });
+    act(() => result.current.controller.addPersonPlain('Ravi Prasad'));
+    await flush();
+    const [, body] = mockUpdate.mock.calls[0];
+    expect(body.people.some((p: any) => p.displayName === 'Ravi Prasad')).toBe(true);
+  });
+
+  it('markInvitedAt persists as invite:{status:"invited"} so the "Invited" pill survives reload', async () => {
+    const ev = { ...baseEvent(), people: [{ displayName: 'Ravi', role: 'Host' }] };
+    const { result } = renderHook(() => useEventEdit('evt-1', ev as any), { wrapper });
+    act(() => result.current.controller.markInvitedAt(0));
+    await flush();
+    const [, body] = mockUpdate.mock.calls[0];
+    // invited is NOT its own payload field — it round-trips through invite.status, which
+    // eventToForm reads back as invited:true (→ the sheet re-shows "Invited" on reload).
+    expect(body.people[0].invite).toEqual({ status: 'invited' });
+  });
+
+  // ── Day-by-day (agenda) — narrow { agenda } PATCH, held off the composer form ──
+
+  it('addAgendaDay dates day 1 at the event start, then each next day +1', () => {
+    const ev = { ...baseEvent(), startsAt: '2026-06-01T10:00:00.000Z' };
+    const { result } = renderHook(() => useEventEdit('evt-1', ev as any), { wrapper });
+    act(() => result.current.controller.addAgendaDay());
+    expect(result.current.controller.agenda[0].date.slice(0, 10)).toBe('2026-06-01');
+    act(() => result.current.controller.addAgendaDay());
+    expect(result.current.controller.agenda[1].date.slice(0, 10)).toBe('2026-06-02');
+  });
+
+  it('commitAgenda sends ONLY { agenda }, dropping blank-title days and keeping subtitle', async () => {
+    const ev = { ...baseEvent(), startsAt: '2026-06-01T10:00:00.000Z',
+      agenda: [{ date: '2026-06-01T10:00:00.000Z', title: 'Day one', subtitle: 'intro' }] };
+    const { result } = renderHook(() => useEventEdit('evt-1', ev as any), { wrapper });
+    act(() => result.current.controller.addAgendaDay());               // blank day appended
+    act(() => result.current.controller.setAgendaTitleAt(0, 'Opening'));
+    act(() => result.current.controller.commitAgenda());
+    await flush();
+    const call = mockUpdate.mock.calls.find(([, b]: any) => b.agenda);
+    expect(call).toBeTruthy();
+    const [, body] = call!;
+    expect(Object.keys(body)).toEqual(['agenda']);                     // narrow PATCH, not the composer path
+    expect(body.agenda).toHaveLength(1);                               // the un-named day is filtered out
+    expect(body.agenda[0]).toMatchObject({ title: 'Opening', subtitle: 'intro' }); // subtitle preserved
+  });
+
+  it('removing a day commits the remaining agenda at once', async () => {
+    const ev = { ...baseEvent(), agenda: [
+      { date: '2026-06-01T00:00:00.000Z', title: 'A' },
+      { date: '2026-06-02T00:00:00.000Z', title: 'B' },
+    ] };
+    const { result } = renderHook(() => useEventEdit('evt-1', ev as any), { wrapper });
+    act(() => result.current.controller.removeAgendaDayAt(0));
+    await flush();
+    const [, body] = mockUpdate.mock.calls[0];
+    expect(body.agenda).toEqual([{ date: '2026-06-02T00:00:00.000Z', title: 'B' }]);
+  });
 });

@@ -18,6 +18,14 @@ jest.mock('@/stores/authStore', () => {
   return { useAuthStore };
 });
 
+// usePymk also gates `enabled` on the SEARCH_SERVICE_ENABLED kill-switch (off by
+// default, since pymkService hits search-service). Force it on so this test
+// exercises the enabled fetch behaviour.
+jest.mock('@/lib/constants', () => ({
+  ...jest.requireActual('@/lib/constants'),
+  SEARCH_SERVICE_ENABLED: true,
+}));
+
 const makeWrapper = () => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return ({ children }: { children: React.ReactNode }) => (

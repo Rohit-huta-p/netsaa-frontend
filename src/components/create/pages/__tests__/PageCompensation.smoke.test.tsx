@@ -5,7 +5,7 @@
 // the inline unit pill, and the headcount × amount estimated-total card.
 
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { render, fireEvent } from '@testing-library/react-native';
 import PageCompensation from '../PageCompensation';
 import { type Page2Value } from '../Page2Commitment';
 
@@ -50,6 +50,36 @@ describe('PageCompensation', () => {
     );
     expect(getByText(/agree the amount with the artist/i)).toBeTruthy();
     // No estimated total when there's no amount.
+    expect(queryByText(/Estimated total/i)).toBeNull();
+  });
+
+  it('opens the unit overlay, selects a new unit, and closes', () => {
+    const onChange = jest.fn();
+    const { getByText, getByLabelText, queryByText } = render(
+      <PageCompensation value={baseValue} onChange={onChange} artistTypes={['Dancer']} />
+    );
+    // Overlay is closed initially — only the trigger shows the current unit.
+    expect(queryByText('Per day')).toBeNull();
+    // Open it, then pick "Per day".
+    fireEvent.press(getByLabelText(/Payment unit/i));
+    fireEvent.press(getByText('Per day'));
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ compensationModel: 'per-day' })
+    );
+    // Selecting closes the overlay.
+    expect(queryByText('Per day')).toBeNull();
+  });
+
+  it('renders a single shared well (Min, Max, unit) and no total for Range', () => {
+    const value: Page2Value = { ...baseValue, compensationStructure: 'range' };
+    const { getByLabelText, getByText, queryByText } = render(
+      <PageCompensation value={value} onChange={jest.fn()} artistTypes={['Dancer']} headcount={5} />
+    );
+    expect(getByLabelText('Minimum amount')).toBeTruthy();
+    expect(getByLabelText('Maximum amount')).toBeTruthy();
+    expect(getByLabelText(/Payment unit/i)).toBeTruthy();
+    expect(getByText(/One rate basis for the whole range/i)).toBeTruthy();
+    // Range never shows the headcount × amount estimate.
     expect(queryByText(/Estimated total/i)).toBeNull();
   });
 });

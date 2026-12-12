@@ -185,7 +185,7 @@ export default function MusicBlock({ artistTypes, value, onChange }: MusicBlockP
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#0F0F12', borderRadius: 16, padding: 20, borderWidth: 1, borderColor: '#1F1F23', marginVertical: 8, gap: 16 },
+  card: { backgroundColor: '#1C1C23', borderRadius: 16, padding: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', marginVertical: 8, gap: 16 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headerLabel: { fontFamily: 'Outfit-SemiBold', fontSize: 14, color: '#A78BFA', textTransform: 'uppercase', letterSpacing: 0.5 },
   checkbox: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
@@ -193,7 +193,7 @@ const styles = StyleSheet.create({
   checkboxBox: { width: 20, height: 20, borderRadius: 6, borderWidth: 1, borderColor: '#52525B', alignItems: 'center', justifyContent: 'center' },
   checkboxBoxActive: { backgroundColor: '#FF6B35', borderColor: '#FF6B35' },
   checkboxLabel: { fontFamily: 'Outfit-Regular', fontSize: 14, color: '#D4D4D8' },
-  subBlock: { backgroundColor: '#18181C', borderRadius: 12, padding: 14, gap: 12, borderLeftWidth: 3, borderLeftColor: '#A78BFA' },
+  subBlock: { backgroundColor: '#17171C', borderRadius: 12, padding: 14, gap: 12, borderLeftWidth: 3, borderLeftColor: '#A78BFA' },
   subBlockLabel: { fontFamily: 'Outfit-SemiBold', fontSize: 12, color: '#A1A1AA', textTransform: 'uppercase', letterSpacing: 0.5 },
   row2: { flexDirection: 'row', gap: 10 },
 });

@@ -8,17 +8,19 @@
 // chip rows use the shared ChipPicker primitive; the MultiSlider stays
 // inline because it's a slider, not a chip.
 //
-// v2: required skills gain tap-to-add suggestion chips (added skills render as
-// TagInput pills, same size as the performer-type chips). Minimum experience
-// is now a chip row (No min / 1+ / 2+ / 3+ / 5+ / 10+) instead of a numeric
-// field, so it no longer eats a full row.
+// v2: required skills use a searchable multi-select picker (search · tap · add
+// a custom value) instead of a free tag field, so multi-word skills like
+// "Classical dance" can't be split on a space. Minimum experience is now a chip
+// row (No min / 1+ / 2+ / 3+ / 5+ / 10+) instead of a numeric field, so it no
+// longer eats a full row.
 
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { ChevronDown, ChevronRight, Users } from 'lucide-react-native';
 import { InputGroup } from '@/components/ui/InputGroup';
-import { TagInput } from '@/components/ui/TagInput';
+import { SearchableMultiSelect } from '@/components/inputs/SearchableMultiSelect';
 import ChipPicker from '@/components/ui/ChipPicker';
+import { PERFORMER_SKILL_OPTIONS } from '@/constants/skills';
 import MultiSlider from '@ptomasroos/react-native-multi-slider';
 
 type RoleType = 'lead' | 'supporting' | 'extra' | 'background';
@@ -42,18 +44,9 @@ const MIN_EXP_OPTIONS: { label: string; value: number | null }[] = [
   { label: '10+', value: 10 },
 ];
 
-// Tap-to-add skill suggestions. Tapping appends to requiredSkills (deduped);
-// the chip then disappears from the suggestion row.
-const SKILL_SUGGESTIONS = [
-  'Classical dance',
-  'Contemporary',
-  'Hip-hop',
-  'Improv',
-  'Stage combat',
-  'Partner work',
-  'Vocals',
-  'Freestyle',
-];
+// Required-skills picker options (value === label). The field also allows a
+// custom typed value, so this curated set is a starting point, not a cap.
+const SKILL_OPTIONS = PERFORMER_SKILL_OPTIONS.map((s) => ({ value: s, label: s }));
 
 // Role type is a film/casting concept (lead/supporting/extra/background).
 // Wedding/corporate hirers don't think this way. Reveal only when the gig
@@ -99,13 +92,19 @@ export default function VisualBlock({ value, onChange, sliderWidth, eventFunctio
   const showRoleType = !!eventFunction && ROLE_TYPE_RELEVANT_FUNCTIONS.has(eventFunction);
 
   const skills = value.requiredSkills ?? [];
-  const addSkill = (skill: string) => {
+  // Toggle one skill. Remove only on an EXACT match (tapping a selected pill or
+  // a chip's ×). A case-insensitive-only match is a no-op: tapping the sheet's
+  // custom Add row for a different casing of an existing skill (its add-row
+  // guard is case-sensitive) must neither add a near-duplicate nor remove the
+  // original.
+  const toggleSkill = (skill: string) => {
+    if (skills.includes(skill)) {
+      update({ requiredSkills: skills.filter((s) => s !== skill) });
+      return;
+    }
     if (skills.some((s) => s.toLowerCase() === skill.toLowerCase())) return;
     update({ requiredSkills: [...skills, skill] });
   };
-  const openSuggestions = SKILL_SUGGESTIONS.filter(
-    (s) => !skills.some((cur) => cur.toLowerCase() === s.toLowerCase())
-  );
 
   return (
     <View style={styles.card} accessibilityLabel="Visual performer details">
@@ -128,29 +127,16 @@ export default function VisualBlock({ value, onChange, sliderWidth, eventFunctio
         </InputGroup>
       )}
 
-      <InputGroup label="Required skills" subtitle="Type and press enter, or tap a suggestion">
-        <TagInput
-          value={skills.join(', ')}
-          onChangeTags={(v: string) =>
-            update({ requiredSkills: v.split(',').map((s) => s.trim()).filter(Boolean) })
-          }
-          placeholder="e.g. Classical dance, Improv, Stage combat"
+      <InputGroup label="Required skills" subtitle="Search and tap to add — or type your own">
+        <SearchableMultiSelect
+          selected={skills}
+          options={SKILL_OPTIONS}
+          onToggle={toggleSkill}
+          allowCustom
+          overlay
+          placeholder="Add required skills"
+          searchPlaceholder="Search skills…"
         />
-        {openSuggestions.length > 0 && (
-          <View style={styles.suggestRow}>
-            {openSuggestions.map((skill) => (
-              <TouchableOpacity
-                key={skill}
-                onPress={() => addSkill(skill)}
-                style={styles.suggestChip}
-                accessibilityRole="button"
-                accessibilityLabel={`Add skill ${skill}`}
-              >
-                <Text style={styles.suggestChipText}>+ {skill}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        )}
       </InputGroup>
 
       <InputGroup label="Experience level">
@@ -251,27 +237,17 @@ export default function VisualBlock({ value, onChange, sliderWidth, eventFunctio
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#0F0F12', borderRadius: 16, padding: 20, borderWidth: 1, borderColor: '#1F1F23', marginVertical: 8, gap: 16 },
+  card: { backgroundColor: '#1C1C23', borderRadius: 16, padding: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', marginVertical: 8, gap: 16 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headerLabel: { fontFamily: 'Outfit-SemiBold', fontSize: 14, color: '#22D3EE', textTransform: 'uppercase', letterSpacing: 0.5 },
-  suggestRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
-  suggestChip: {
-    paddingVertical: 6,
-    paddingHorizontal: 11,
-    borderRadius: 9,
-    borderWidth: 1,
-    borderColor: '#3A3A47',
-    borderStyle: 'dashed',
-  },
-  suggestChipText: { fontFamily: 'Outfit-Medium', fontSize: 12, color: '#AEAEBA' },
   expRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   expChip: {
     paddingVertical: 8,
     paddingHorizontal: 14,
     borderRadius: 10,
-    backgroundColor: '#101016',
+    backgroundColor: '#212129',
     borderWidth: 1,
-    borderColor: '#262630',
+    borderColor: 'rgba(255,255,255,0.08)',
   },
   expChipActive: { backgroundColor: '#FF6B35', borderColor: '#FF6B35' },
   expChipText: { fontFamily: 'Outfit-SemiBold', fontSize: 13, color: '#D0D0D9' },
@@ -279,5 +255,5 @@ const styles = StyleSheet.create({
   expandRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6 },
   expandLabel: { fontFamily: 'Outfit-SemiBold', fontSize: 13, color: '#D4D4D8' },
   nudgeText: { fontFamily: 'Outfit-Regular', fontSize: 11, color: '#71717A', marginTop: -8, marginLeft: 22, lineHeight: 16 },
-  physicalBlock: { backgroundColor: '#18181C', borderRadius: 12, padding: 14, gap: 12, borderLeftWidth: 3, borderLeftColor: '#22D3EE' },
+  physicalBlock: { backgroundColor: '#17171C', borderRadius: 12, padding: 14, gap: 12, borderLeftWidth: 3, borderLeftColor: '#22D3EE' },
 });

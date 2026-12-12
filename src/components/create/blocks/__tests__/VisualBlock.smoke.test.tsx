@@ -40,4 +40,41 @@ describe('VisualBlock', () => {
     fireEvent.press(getByText(/Physical fit filters/));
     expect(queryByText(/Gender preference/)).toBeTruthy();
   });
+
+  // ── Required-skills picker (SearchableMultiSelect) ──────────────────────────
+  it('renders already-selected skills as chips, including a custom value not in the option list', () => {
+    const { getByText } = render(
+      <VisualBlock
+        value={{ requiredSkills: ['Classical dance', 'some custom skill'] }}
+        onChange={jest.fn()}
+        sliderWidth={300}
+      />
+    );
+    expect(getByText('Classical dance')).toBeTruthy();
+    expect(getByText('some custom skill')).toBeTruthy();
+  });
+
+  it('adds a custom multi-word skill via the picker sheet (space does not split it)', () => {
+    const onChange = jest.fn();
+    const { getByTestId } = render(
+      <VisualBlock value={{}} onChange={onChange} sliderWidth={300} />
+    );
+    fireEvent.press(getByTestId('msms-field')); // open the sheet
+    fireEvent.changeText(getByTestId('msms-search'), 'basic dance');
+    fireEvent.press(getByTestId('msms-addrow')); // Add "basic dance"
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ requiredSkills: ['basic dance'] })
+    );
+  });
+
+  it('tapping Add for a different casing of an existing skill is a no-op (does not remove it)', () => {
+    const onChange = jest.fn();
+    const { getByTestId } = render(
+      <VisualBlock value={{ requiredSkills: ['basic dance'] }} onChange={onChange} sliderWidth={300} />
+    );
+    fireEvent.press(getByTestId('msms-field'));
+    fireEvent.changeText(getByTestId('msms-search'), 'Basic Dance');
+    fireEvent.press(getByTestId('msms-addrow'));
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });

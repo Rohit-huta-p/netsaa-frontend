@@ -4,13 +4,17 @@
 // pay stops crowding "When & where". Reads/writes the compensation fields
 // on `Page2Value` (same state slice — no payload change).
 //
-// UX: a segmented mode switch (Fixed / Range / Decide later); the pay unit
-// lives *inside* the amount input as a tappable pill (per performer / per
-// day / per hour…); the Negotiable checkbox sits on the Amount label line;
-// an Estimated-total helper multiplies by headcount.
+// UX (gigform-v2 finalized mockup): a segmented mode switch (Fixed / Range /
+// Decide later); the pay unit lives *inside* the amount well as an inline,
+// divider-separated selector ("Per performer ▾") — NOT a bordered chip — and
+// its dropdown is an ABSOLUTE overlay anchored to the selector (floats down
+// over the Estimated-total card instead of pushing the layout). Range reuses
+// the identical inline unit inside ONE shared well (₹Min – ₹Max │ unit).
+// The Negotiable checkbox sits on the Amount label line; an Estimated-total
+// helper multiplies by headcount (Fixed only).
 
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, Pressable, StyleSheet } from 'react-native';
 import { IndianRupee, ArrowLeftRight, Clock, Check, ChevronDown } from 'lucide-react-native';
 import { InputGroup } from '@/components/ui/InputGroup';
 import type { Page2Value, CompensationModel, CompensationStructure } from './Page2Commitment';
@@ -49,6 +53,7 @@ export default function PageCompensation({
   const [unitOpen, setUnitOpen] = useState(false);
 
   const handleStructure = (picked: CompensationStructure) => {
+    setUnitOpen(false);
     update({
       compensationStructure: picked,
       ...(picked === 'fixed' ? { minAmount: '', maxAmount: '' } : {}),
@@ -67,40 +72,55 @@ export default function PageCompensation({
   const showTotal = structure === 'fixed' && Number.isFinite(amt) && amt > 0 && n > 0;
   const total = showTotal ? amt * n : 0;
 
-  const unitPill = (full?: boolean) => (
-    <TouchableOpacity
-      style={[styles.unitPill, full && styles.unitPillFull]}
-      onPress={() => setUnitOpen((o) => !o)}
-      accessibilityRole="button"
-      accessibilityLabel={`Payment unit: ${currentUnit?.label ?? ''}`}
-    >
-      <Text style={styles.unitPillText}>{currentUnit?.label ?? 'Per performer'}</Text>
-      <ChevronDown size={14} color="#8B8B99" />
-    </TouchableOpacity>
-  );
+  // Inline, divider-separated unit selector + its absolute-overlay dropdown.
+  // Rendered INSIDE the amount well (both Fixed and Range) so the unit docks
+  // flush to the right edge, a hairline dividing it from the amount.
+  const renderUnit = () => (
+    <View style={styles.selWrap}>
+      <TouchableOpacity
+        style={styles.unit}
+        onPress={() => setUnitOpen((o) => !o)}
+        accessibilityRole="button"
+        accessibilityLabel={`Payment unit: ${currentUnit?.label ?? 'Per performer'}`}
+      >
+        <Text style={styles.unitText} numberOfLines={1}>
+          {currentUnit?.label ?? 'Per performer'}
+        </Text>
+        <ChevronDown size={15} color="#A1A1AA" />
+      </TouchableOpacity>
 
-  const unitMenu = unitOpen ? (
-    <View style={styles.unitMenu}>
-      {unitOptions.map((u) => {
-        const active = currentUnit?.value === u.value;
-        return (
-          <TouchableOpacity
-            key={u.value}
-            style={styles.unitMenuItem}
-            onPress={() => {
-              update({ compensationModel: u.value });
-              setUnitOpen(false);
-            }}
-            accessibilityRole="button"
-            accessibilityState={{ selected: active }}
-          >
-            <Text style={[styles.unitMenuText, active && styles.unitMenuTextOn]}>{u.label}</Text>
-            {active && <Check size={14} color="#FF6B35" />}
-          </TouchableOpacity>
-        );
-      })}
+      {unitOpen && (
+        <>
+          {/* Tap-outside scrim closes the overlay (mirrors DateOfEventField). */}
+          <Pressable
+            style={styles.unitScrim}
+            onPress={() => setUnitOpen(false)}
+            accessibilityLabel="Close unit menu"
+          />
+          <View style={styles.unitMenu}>
+            {unitOptions.map((u) => {
+              const active = currentUnit?.value === u.value;
+              return (
+                <TouchableOpacity
+                  key={u.value}
+                  style={styles.unitMenuItem}
+                  onPress={() => {
+                    update({ compensationModel: u.value });
+                    setUnitOpen(false);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                >
+                  <Text style={[styles.unitMenuText, active && styles.unitMenuTextOn]}>{u.label}</Text>
+                  {active && <Check size={14} color="#FF6B35" />}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </>
+      )}
     </View>
-  ) : null;
+  );
 
   return (
     <View style={styles.container}>
@@ -126,8 +146,9 @@ export default function PageCompensation({
         </View>
       </InputGroup>
 
-      {/* Amount — label row carries the Negotiable checkbox on the right */}
-      <View style={styles.group}>
+      {/* Amount — label row carries the Negotiable checkbox on the right.
+          zIndex keeps the unit overlay above the Estimated-total card below. */}
+      <View style={styles.amountGroup}>
         <View style={styles.amountHeader}>
           <Text style={styles.amountLabel}>
             Amount <Text style={styles.req}>*</Text>
@@ -147,55 +168,53 @@ export default function PageCompensation({
         </View>
 
         {structure === 'fixed' && (
+          <View style={styles.amountRow}>
+            <Text style={styles.currency}>₹</Text>
+            <TextInput
+              style={styles.amountInput}
+              keyboardType="numeric"
+              value={value.amount ?? ''}
+              onChangeText={(v) => update({ amount: v })}
+              placeholder="0"
+              placeholderTextColor="rgba(255,255,255,0.3)"
+              accessibilityLabel="Amount"
+            />
+            {renderUnit()}
+          </View>
+        )}
+
+        {structure === 'range' && (
           <>
+            {/* Single shared well: ₹Min – ₹Max │ unit (V3 "max consistency"). */}
             <View style={styles.amountRow}>
               <Text style={styles.currency}>₹</Text>
               <TextInput
                 style={styles.amountInput}
                 keyboardType="numeric"
-                value={value.amount ?? ''}
-                onChangeText={(v) => update({ amount: v })}
-                placeholder="0"
+                value={value.minAmount ?? ''}
+                onChangeText={(v) => update({ minAmount: v })}
+                placeholder="Min"
                 placeholderTextColor="rgba(255,255,255,0.3)"
-                accessibilityLabel="Amount"
+                accessibilityLabel="Minimum amount"
               />
-              {unitPill()}
+              <Text style={styles.rngDash}>–</Text>
+              <Text style={styles.currency}>₹</Text>
+              <TextInput
+                style={styles.amountInput}
+                keyboardType="numeric"
+                value={value.maxAmount ?? ''}
+                onChangeText={(v) => update({ maxAmount: v })}
+                placeholder="Max"
+                placeholderTextColor="rgba(255,255,255,0.3)"
+                accessibilityLabel="Maximum amount"
+              />
+              {renderUnit()}
             </View>
-            {unitMenu}
-          </>
-        )}
-
-        {structure === 'range' && (
-          <>
-            <View style={styles.rangeRow}>
-              <View style={styles.amountRow}>
-                <Text style={styles.currency}>₹</Text>
-                <TextInput
-                  style={styles.amountInput}
-                  keyboardType="numeric"
-                  value={value.minAmount ?? ''}
-                  onChangeText={(v) => update({ minAmount: v })}
-                  placeholder="Min"
-                  placeholderTextColor="rgba(255,255,255,0.3)"
-                  accessibilityLabel="Minimum amount"
-                />
-              </View>
-              <Text style={styles.dash}>–</Text>
-              <View style={styles.amountRow}>
-                <Text style={styles.currency}>₹</Text>
-                <TextInput
-                  style={styles.amountInput}
-                  keyboardType="numeric"
-                  value={value.maxAmount ?? ''}
-                  onChangeText={(v) => update({ maxAmount: v })}
-                  placeholder="Max"
-                  placeholderTextColor="rgba(255,255,255,0.3)"
-                  accessibilityLabel="Maximum amount"
-                />
-              </View>
-            </View>
-            {unitPill(true)}
-            {unitMenu}
+            <Text style={styles.rangeHelp}>
+              {`One rate basis for the whole range — both Min and Max are “${
+                currentUnit?.label ?? 'Per performer'
+              }”.`}
+            </Text>
           </>
         )}
 
@@ -204,7 +223,7 @@ export default function PageCompensation({
         )}
       </View>
 
-      {/* Estimated total — headcount × amount */}
+      {/* Estimated total — headcount × amount (Fixed only) */}
       {showTotal && (
         <View style={styles.totalCard}>
           <Text style={styles.totalLabel}>Estimated total</Text>
@@ -222,16 +241,18 @@ export default function PageCompensation({
 
 const styles = StyleSheet.create({
   container: { gap: 16 },
-  group: { gap: 10 },
+  // The amount block owns a stacking context so the unit overlay paints above
+  // the Estimated-total card that follows it in the column.
+  amountGroup: { gap: 10, zIndex: 10 },
   // segmented control
   seg: {
     flexDirection: 'row',
     gap: 4,
     padding: 4,
     borderRadius: 12,
-    backgroundColor: '#0C0C11',
+    backgroundColor: '#1C1C23', // mockup .seg = var(--card)
     borderWidth: 1,
-    borderColor: '#262630',
+    borderColor: 'rgba(255,255,255,0.08)',
   },
   segOpt: {
     flex: 1,
@@ -260,56 +281,74 @@ const styles = StyleSheet.create({
   },
   negBoxOn: { backgroundColor: '#FF6B35', borderColor: '#FF6B35' },
   negText: { fontFamily: 'Outfit-Medium', fontSize: 12.5, color: '#A1A1AA' },
-  // amount input row (well) with inline unit pill
+  // amount well (A·Minimal #212129) — unit docks flush to the right edge, so
+  // paddingRight is 0; the inline unit provides its own padding + divider.
   amountRow: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    backgroundColor: 'rgba(24,24,27,0.5)',
+    gap: 7,
+    backgroundColor: '#212129',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderColor: 'rgba(255,255,255,0.08)',
     borderRadius: 12,
     paddingLeft: 14,
-    paddingRight: 6,
-    height: 50,
+    paddingRight: 0,
+    height: 52,
   },
   currency: { fontFamily: 'Outfit-Medium', fontSize: 17, color: '#71717A' },
-  amountInput: { flex: 1, color: '#FFFFFF', fontFamily: 'Outfit-Regular', fontSize: 14, paddingVertical: 0 },
-  unitPill: {
+  // minWidth:0 lets the inputs shrink below their content so the inline unit
+  // (flexShrink:0 below) always keeps its place in the shared Range well.
+  amountInput: { flex: 1, minWidth: 0, color: '#FFFFFF', fontFamily: 'Outfit-Regular', fontSize: 14, paddingVertical: 0 },
+  rngDash: { color: '#52525B', fontSize: 15, paddingHorizontal: 1 },
+  // inline, divider-separated unit selector (fills the well height)
+  selWrap: { alignSelf: 'stretch', justifyContent: 'center', position: 'relative', flexShrink: 0 },
+  unit: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    backgroundColor: '#1C1C25',
-    borderWidth: 1,
-    borderColor: '#34343F',
-    borderRadius: 9,
-    paddingHorizontal: 11,
-    paddingVertical: 8,
+    alignSelf: 'stretch',
+    gap: 6,
+    paddingHorizontal: 12,
+    borderLeftWidth: 1,
+    borderLeftColor: 'rgba(255,255,255,0.08)',
   },
-  unitPillFull: { alignSelf: 'flex-start', marginTop: 10 },
-  unitPillText: { fontFamily: 'Outfit-SemiBold', fontSize: 12.5, color: '#E4E4EA' },
+  unitText: { fontFamily: 'Outfit-SemiBold', fontSize: 12.5, color: '#E4E4EA' },
+  // absolute overlay dropdown — anchored under the selector, right-aligned,
+  // floating over the Estimated-total card (does not push the layout).
+  unitScrim: { position: 'absolute', top: -1000, bottom: -1000, left: -1000, right: -1000, zIndex: 40 },
   unitMenu: {
-    marginTop: 8,
-    backgroundColor: '#0F0F14',
+    // Right-aligned to the selector with a min-width floor: pill-width (the
+    // mockup's exact .uMenuAbs) is too narrow for the longest option and wraps
+    // "Per performer" onto two lines. 176px keeps every row on one line; a
+    // deliberate, minimal deviation from the mockup's width.
+    position: 'absolute',
+    top: '100%',
+    right: 0,
+    minWidth: 176,
+    marginTop: 6,
+    backgroundColor: '#1C1C23',
     borderWidth: 1,
-    borderColor: '#262630',
+    borderColor: 'rgba(255,255,255,0.08)',
     borderRadius: 12,
     overflow: 'hidden',
+    zIndex: 50,
+    elevation: 24,
+    shadowColor: '#000',
+    shadowOpacity: 0.6,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 12 },
   },
   unitMenuItem: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 12,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255,255,255,0.04)',
   },
   unitMenuText: { fontFamily: 'Outfit-Medium', fontSize: 13.5, color: '#D0D0D9' },
   unitMenuTextOn: { color: '#FF6B35', fontFamily: 'Outfit-SemiBold' },
-  rangeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  dash: { color: '#52525B', fontSize: 16 },
+  rangeHelp: { fontFamily: 'Outfit-Regular', fontSize: 11.5, color: '#7A7A86', lineHeight: 16 },
   tbdNote: { fontFamily: 'Outfit-Regular', fontSize: 13, color: '#A1A1AA', lineHeight: 19 },
   // estimated total
   totalCard: {

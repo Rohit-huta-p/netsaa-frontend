@@ -13,15 +13,16 @@
 // the three typed hooks are the single data path (fixes the two-UI split).
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import AppScrollView from '@/components/AppScrollView';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useSearchPeople, useSearchGigs, useSearchEvents } from '@/hooks/useSearchQueries';
+import { SEARCH_SERVICE_ENABLED } from '@/lib/constants';
 import connectionService from '@/services/connectionService';
 
-import { C } from '@/components/search/board/theme';
+import { C, F } from '@/components/search/board/theme';
 import { SearchField } from '@/components/search/board/SearchField';
 import { ScopeTabs, Scope } from '@/components/search/board/ScopeTabs';
 import { SectionHeader } from '@/components/search/board/SectionHeader';
@@ -36,7 +37,7 @@ import { getRecent, addRecent, removeRecent, clearRecent } from '@/components/se
 
 const PREVIEW_COUNT = 3;
 
-export default function SearchScreen() {
+function SearchScreenInner() {
   const params = useLocalSearchParams<{ q?: string }>();
   const router = useRouter();
 
@@ -278,8 +279,44 @@ export default function SearchScreen() {
   );
 }
 
+// ── MVP kill-switch wrapper ──────────────────────────────────────────────────
+// The whole search surface talks to the search-service. While that service is
+// off (SEARCH_SERVICE_ENABLED=false) we never mount SearchScreenInner, so none
+// of its query hooks (useSearchPeople/Gigs/Events), the idle PYMK rail, or the
+// retry() → .refetch() path can fire a request. A direct link to /search lands
+// on a quiet "unavailable" state instead. Flip the flag (and bring the service
+// back up) to restore the full surface — nothing here is deleted.
+export default function SearchScreen() {
+  if (!SEARCH_SERVICE_ENABLED) return <SearchUnavailable />;
+  return <SearchScreenInner />;
+}
+
+function SearchUnavailable() {
+  const router = useRouter();
+  return (
+    <View style={s.screen}>
+      <SafeAreaView edges={['top']} style={s.flex}>
+        <View style={s.naWrap}>
+          <Text style={s.naTitle}>Search is unavailable</Text>
+          <Text style={s.naBody}>
+            Search is turned off for now. You can still browse gigs, events and profiles.
+          </Text>
+          <Pressable onPress={() => router.back()} style={s.naBtn} accessibilityRole="button">
+            <Text style={s.naBtnTxt}>Go back</Text>
+          </Pressable>
+        </View>
+      </SafeAreaView>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.canvas },
   flex: { flex: 1 },
   pad: { paddingHorizontal: 18, paddingBottom: 40 },
+  naWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, gap: 12 },
+  naTitle: { fontFamily: F.serif, fontSize: 23, color: C.t1, textAlign: 'center' },
+  naBody: { fontFamily: F.body, fontSize: 14, color: C.t3, textAlign: 'center', lineHeight: 20 },
+  naBtn: { marginTop: 8, paddingHorizontal: 20, paddingVertical: 11, borderRadius: 10, borderWidth: 1, borderColor: C.hairSoft, backgroundColor: C.chip },
+  naBtnTxt: { fontFamily: F.med, fontSize: 13.5, color: C.t2 },
 });

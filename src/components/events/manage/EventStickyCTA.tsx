@@ -29,7 +29,7 @@ interface State {
 }
 
 async function copyShareLink(eventId: string) {
-  const url = `https://netsaa.com/events/${eventId}`;
+  const url = `https://netsa.app/events/${eventId}`;
   if (Platform.OS === 'web' && typeof navigator !== 'undefined' && (navigator as any).clipboard) {
     try {
       await (navigator as any).clipboard.writeText(url);

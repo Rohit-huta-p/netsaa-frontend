@@ -98,7 +98,7 @@ export default function Page4Logistics({ value, onChange }: Page4LogisticsProps)
       </InputGroup>
 
       {/* Perks — moved above "What you'll do" per v2 ordering */}
-      <InputGroup label="Perks" subtitle="What else do performers get? (optional)">
+      <InputGroup label="Perks" subtitle="What else do performers get? Type one and press return · optional">
         <TagInput
           value={(value.perks ?? []).join(', ')}
           onChangeTags={(v: string) =>

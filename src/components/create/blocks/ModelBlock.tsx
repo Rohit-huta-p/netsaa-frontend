@@ -143,10 +143,10 @@ export default function ModelBlock({ value, onChange }: ModelBlockProps) {
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#0F0F12', borderRadius: 16, padding: 20, borderWidth: 1, borderColor: '#1F1F23', marginVertical: 8, gap: 16 },
+  card: { backgroundColor: '#1C1C23', borderRadius: 16, padding: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', marginVertical: 8, gap: 16 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headerLabel: { fontFamily: 'Outfit-SemiBold', fontSize: 14, color: '#F472B6', textTransform: 'uppercase', letterSpacing: 0.5 },
-  radioRow: { flexDirection: 'row', gap: 10, padding: 10, borderRadius: 8, borderWidth: 1, borderColor: '#1F1F23' },
+  radioRow: { flexDirection: 'row', gap: 10, padding: 10, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
   radioRowActive: { borderColor: '#FF6B35', backgroundColor: 'rgba(255, 107, 53, 0.08)' },
   radioDot: { width: 16, height: 16, borderRadius: 8, borderWidth: 2, borderColor: '#52525B', marginTop: 2 },
   radioDotActive: { borderColor: '#FF6B35', backgroundColor: '#FF6B35' },
@@ -157,7 +157,7 @@ const styles = StyleSheet.create({
   checkboxBox: { width: 20, height: 20, borderRadius: 6, borderWidth: 1, borderColor: '#52525B', alignItems: 'center', justifyContent: 'center' },
   checkboxBoxActive: { backgroundColor: '#FF6B35', borderColor: '#FF6B35' },
   checkboxLabel: { fontFamily: 'Outfit-Regular', fontSize: 14, color: '#D4D4D8' },
-  measureBlock: { backgroundColor: '#18181C', borderRadius: 12, padding: 14, gap: 10, borderLeftWidth: 3, borderLeftColor: '#F472B6' },
+  measureBlock: { backgroundColor: '#17171C', borderRadius: 12, padding: 14, gap: 10, borderLeftWidth: 3, borderLeftColor: '#F472B6' },
   measureLabel: { fontFamily: 'Outfit-SemiBold', fontSize: 12, color: '#A1A1AA', textTransform: 'uppercase', letterSpacing: 0.5 },
   row3: { flexDirection: 'row', gap: 8 },
 });

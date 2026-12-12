@@ -14,6 +14,7 @@ import { Plus } from 'lucide-react-native';
 import connectionService from '@/services/connectionService';
 import { pymkService } from '@/services/pymkService';
 import { useAuthStore } from '@/stores/authStore';
+import { SEARCH_SERVICE_ENABLED } from '@/lib/constants';
 import { interpretConnectionError } from '@/utils/connectionErrors';
 import { C, F, ORANGE_SOFT, ORANGE_LINE, avatarGradient, initialOf, metaLine } from './theme';
 
@@ -53,8 +54,10 @@ export function PymkRail({
       }));
     },
     staleTime: 1000 * 60 * 5,
-    // skip when an override is supplied, or when there's no signed-in viewer
-    enabled: data === undefined && !!meId,
+    // pymkService hits search-service, so honour the MVP kill-switch (zero
+    // search-service calls when it's off); also skip when an override is
+    // supplied, or when there's no signed-in viewer.
+    enabled: SEARCH_SERVICE_ENABLED && data === undefined && !!meId,
   });
 
   const suggestions: PymkSuggestion[] = data ?? query.data ?? [];

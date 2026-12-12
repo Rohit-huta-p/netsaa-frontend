@@ -9,25 +9,25 @@ const TESTIMONIALS = [
     quote: '"NETSA helped me connect with filmmakers across the world and land my first international project."',
     name: 'Marcus Cole',
     type: 'Actor',
-    img: 'https://netsaa.com/landing/imgMarcusCole.jpg',
+    img: '/landing/imgMarcusCole.jpg',
   },
   {
     quote: '"I found three collaborative projects in my first week. The community here is incredibly supportive."',
     name: 'Lena Richter',
     type: 'Dancer',
-    img: 'https://netsaa.com/landing/imgLenaRichter.jpg',
+    img: '/landing/imgLenaRichter.jpg',
   },
   {
     quote: '"The opportunities on NETSA are real. I\'ve worked with amazing artists I never would have met otherwise."',
     name: 'Arjun Mehta',
     type: 'Musician',
-    img: 'https://netsaa.com/landing/imgArjunMehta.jpg',
+    img: '/landing/imgArjunMehta.jpg',
   },
   {
     quote: '"From open mics to paid gigs in a month. NETSA finally put my work in front of the right people."',
     name: 'Yuki Tanaka',
     type: 'Vocalist',
-    img: 'https://netsaa.com/landing/imgYukiTanaka.jpg',
+    img: '/landing/imgYukiTanaka.jpg',
   },
 ];
 

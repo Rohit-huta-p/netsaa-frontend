@@ -57,6 +57,21 @@ export function useMyConnectionsCount(enabled: boolean = true) {
     });
 }
 
+/**
+ * Accepted-connection count for ANY user (e.g. a profile you're visiting).
+ * Backed by GET /connections/count/:userId — a plain Connection countDocuments,
+ * so it works for a viewed profile, not just the logged-in user.
+ */
+export function useConnectionCount(userId: string | undefined) {
+    return useQuery<number, Error>({
+        queryKey: ['connection-count', userId],
+        queryFn: () => connectionService.getConnectionCount(userId!),
+        enabled: !!userId,
+        staleTime: 60 * 1000,
+        gcTime: 5 * 60 * 1000,
+    });
+}
+
 type DegreePayload = { degree: 1 | 2 | 3 | null };
 
 export function useConnectionDegree(userId: string | undefined) {

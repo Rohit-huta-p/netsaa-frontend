@@ -30,7 +30,7 @@ import * as Haptics from 'expo-haptics';
 import { useUser, userKeys } from '@/hooks/useUser';
 import { useConfirm } from '@/components/ui/ConfirmProvider';
 import { useConnectionStatus } from '@/features/profile/hooks/useConnectionStatus';
-import { useMutualConnections, useMyConnectionsCount } from '@/hooks/useConnectionMeta';
+import { useMutualConnections, useMyConnectionsCount, useConnectionCount } from '@/hooks/useConnectionMeta';
 import { useMobileTabBarHeight } from '@/components/MobileTabBar';
 import { useProfileUiStore } from '@/stores/profileUiStore';
 import conversationService from '@/services/conversationService';
@@ -146,6 +146,8 @@ export function SpotlightProfile({ userId, isOwner }: {
     } = useConnectionStatus(userId, isOwner);
     const { data: mutualData } = useMutualConnections(isOwner ? undefined : userId);
     const { data: myConnectionsCount } = useMyConnectionsCount(isOwner);
+    // Visitor: the VIEWED user's accepted-connection count (my own count is irrelevant here).
+    const { data: viewedConnCount } = useConnectionCount(isOwner ? undefined : userId);
     const qc = useQueryClient();
     const authUser = useAuthStore((s) => s.user);
     const accessToken = useAuthStore((s) => s.accessToken);
@@ -199,7 +201,7 @@ export function SpotlightProfile({ userId, isOwner }: {
     const verified = (phoneVerified && emailVerified) || u.trustTier === 'verified' || !!u.isVerified;
 
     // Connections as quiet meta. Always shown (0 when no data); mutual is viewer-relative → visitor only.
-    const connections = isOwner ? (myConnectionsCount ?? 0) : (u.stats?.connections || 0);
+    const connections = isOwner ? (myConnectionsCount ?? 0) : (viewedConnCount ?? 0);
     const mutual = mutualData?.count ?? 0;
 
     // Showcase media — prefer structured `gallery` (per-photo caption/location).
@@ -414,7 +416,7 @@ export function SpotlightProfile({ userId, isOwner }: {
                         )}
                     </View>
                     {/* ── Header — centered halo portrait (always sits low on the cover) ── */}
-                    <View style={[st.header, st.headerOnCover]}>
+                    <View style={[st.header, st.headerOnCover, menuOpen && { zIndex: 50 }]}>
                         <View style={st.avatarWrap}>
                             {/* halo glow — the signature Spotlight warmth behind the portrait */}
                             <Svg width={176} height={176} style={{ position: 'absolute', top: -13, left: -13 }} pointerEvents="none">
@@ -469,10 +471,10 @@ export function SpotlightProfile({ userId, isOwner }: {
                                     <Pencil size={14} color={C.t3} /><Text style={[st.abtnTx, { color: C.t3 }]}>Edit profile</Text>
                                 </Pressable>
                             ) : connected ? (
-                                <View style={{ alignItems: 'center' }}>
+                                <View style={{ alignItems: 'center', position: 'relative', zIndex: 50 }}>
                                     <View style={st.actRow}>
                                         <Pressable onPress={openMessage} disabled={msgBusy} style={[st.abtn, st.abtnConnect]}>
-                                            {msgBusy ? <ActivityIndicator size="small" color="#FFB492" /> : <><MessageCircle size={15} color="#FF6B35" /><Text style={[st.abtnTx, { color: '#FFB492' }]}>Message</Text></>}
+                                            {msgBusy ? <ActivityIndicator size="small" color={C.t3} /> : <><MessageCircle size={15} color={C.t3} /><Text style={[st.abtnTx, { color: C.t3 }]}>Message</Text></>}
                                         </Pressable>
                                         <Pressable onPress={() => { haptic(); setMenuOpen((v) => !v); }} style={st.moreBtn}><MoreHorizontal size={18} color={C.t4} /></Pressable>
                                     </View>
@@ -492,7 +494,7 @@ export function SpotlightProfile({ userId, isOwner }: {
                                 </Pressable>
                             ) : (
                                 <Pressable onPress={onConnect} disabled={connBusy} style={[st.abtn, st.abtnConnect]}>
-                                    {connBusy ? <ActivityIndicator size="small" color="#FFB492" /> : <><UserPlus size={15} color="#FF6B35" /><Text style={[st.abtnTx, { color: '#FFB492' }]}>Connect</Text></>}
+                                    {connBusy ? <ActivityIndicator size="small" color={C.t3} /> : <><UserPlus size={15} color={C.t3} /><Text style={[st.abtnTx, { color: C.t3 }]}>Connect</Text></>}
                                 </Pressable>
                             )}
                         </View>
@@ -747,11 +749,11 @@ const st = StyleSheet.create({
     actRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
     abtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 20, borderWidth: 1, borderColor: 'transparent', minHeight: 40 },
     abtnTx: { fontFamily: 'Outfit-Bold', fontSize: 13 },
-    abtnConnect: { backgroundColor: 'rgba(255,107,53,0.10)', borderColor: 'rgba(255,107,53,0.42)' },
+    abtnConnect: { backgroundColor: 'rgba(255,255,255,0.05)', borderColor: 'rgba(255,255,255,0.18)' },
     abtnGhost: { borderColor: 'rgba(255,255,255,0.18)', backgroundColor: 'rgba(255,255,255,0.05)' },
     moreBtn: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
 
-    menu: { marginTop: 10, width: 210, backgroundColor: '#141418', borderWidth: 1, borderColor: C.border2, borderRadius: 14, overflow: 'hidden' },
+    menu: { position: 'absolute', top: 48, right: 0, zIndex: 50, elevation: 12, width: 210, backgroundColor: '#141418', borderWidth: 1, borderColor: C.border2, borderRadius: 14, overflow: 'hidden' },
     menuItem: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 14 },
     menuTx: { fontFamily: 'Outfit-SemiBold', fontSize: 13, color: C.t3 },
     menuDiv: { height: 1, backgroundColor: C.border },
@@ -769,8 +771,8 @@ const st = StyleSheet.create({
     bio: { fontFamily: 'Outfit-Light', fontSize: 13.5, lineHeight: 23, color: '#C9C4CC' },
 
     pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-    pill: { paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999, backgroundColor: 'rgba(255,107,53,0.1)', borderWidth: 1, borderColor: 'rgba(255,107,53,0.28)' },
-    pillTx: { fontFamily: 'Outfit-Medium', fontSize: 12, color: '#FFC2A8' },
+    pill: { paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
+    pillTx: { fontFamily: 'Outfit-Medium', fontSize: 12, color: '#EDEDED' },
     pillPlain: { backgroundColor: 'transparent', borderColor: C.border2 },
 
     // bento

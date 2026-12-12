@@ -5,7 +5,7 @@ import { Check, MessageCircle, Link2, Share2, Users, ArrowUpRight } from 'lucide
 import { C, F } from './theme';
 import type { PersonV4 } from './composerForm';
 
-const SITE = 'https://netsaa.com';
+const SITE = 'https://netsa.app';
 
 export default function ItsLive({ eventId, status, title, pendingInvites, onDone, onViewEvent }: {
   eventId: string; status: string; title: string; pendingInvites: PersonV4[];

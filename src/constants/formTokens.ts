@@ -6,39 +6,40 @@
 //
 //   import { SURFACE, BORDER, ACCENT, TEXT, FONT, RADIUS, STATUS } from '@/constants/formTokens';
 //
-// The system is a LAYERED near-black dark theme: each surface sits a shade
-// lighter than the one behind it (canvas → header → card → well → chip), with
-// a single warm accent (orange #FF6B35). Values are the audited gig-form set;
-// keep them identical across both forms.
+// The system is the A·Minimal #121216 scale: a LAYERED dark theme where each
+// surface sits a shade lighter than the one behind it
+// (canvas #121216 < control/chip #17171C < card #1C1C23 < well #212129), with a
+// single warm accent (orange #FF6B35). Borders are a faint 8% white hairline.
 
 /** Layered surfaces, darkest (furthest back) to lightest (most lifted). */
 export const SURFACE = {
-  canvas: '#000',                       // form background (root)
-  header: '#0A0A0E',                    // step-header strip; also the artist-preview frame
-  footer: 'rgba(5, 5, 7, 0.96)',        // pinned bottom action bar
-  card: '#0F0F12',                      // block / section cards
-  cardAlt: '#0B0B0F',                   // grouped field card (e.g. the Location card)
-  cardElevated: '#0F0F16',              // slightly lifted card variant
-  sheet: '#0F0F14',                     // bottom sheets + dropdown menus
-  well: '#101016',                      // input wells, quick-pick tiles
-  segTrack: '#0C0C11',                  // segmented-control track
-  wellTranslucent: 'rgba(24, 24, 27, 0.5)', // text-input wells (over the canvas)
-  pill: '#1C1C25',                      // inline pills (e.g. the unit pill)
-  chip: '#17171C',                      // elevated chips: back chip, "Next" button
-  inset: '#18181C',                     // recessed fill: progress track, nested sub-block
+  canvas: '#121216',                    // form background (root) — A·Minimal frame
+  header: '#121216',                    // step-header strip (= canvas in A·Minimal)
+  footer: 'rgba(18, 18, 22, 0.96)',     // pinned bottom action bar
+  card: '#1C1C23',                      // block / section cards, dropdown menus
+  cardAlt: '#212129',                   // grouped field card (e.g. the Location card = well level)
+  cardElevated: '#1C1C23',              // slightly lifted card variant
+  sheet: '#1C1C23',                     // bottom sheets + dropdown menus
+  well: '#212129',                      // input wells, quick-pick tiles
+  segTrack: '#1C1C23',                  // segmented-control track (= card)
+  wellTranslucent: '#212129',           // opaque well (was translucent — composited flat)
+  pill: '#212129',                      // inline pills (e.g. the unit pill)
+  chip: '#17171C',                      // elevated chips: back chip, "Next"/"Dashboard"
+  inset: '#1C1C23',                     // recessed fill: progress track, nested sub-block
   neutral: '#27272A',                   // neutral button (e.g. Save draft)
 } as const;
 
-/** Borders, dividers and hairlines. */
+/** Borders, dividers and hairlines. A·Minimal uses a faint 8% white hairline
+ *  almost everywhere (--b1); a couple of solids stay for emphasis. */
 export const BORDER = {
-  default: '#262630',                   // wells, tiles, grouped cards, segmented track
-  card: '#1F1F23',                      // block / section cards
-  pill: '#34343F',                      // inline pills
-  dashed: '#3A3A47',                    // dashed "tap to add" suggestion chips
-  muted: '#2A2A33',                     // "Next" button border, idle mini-dot
-  hairline: 'rgba(255, 255, 255, 0.055)', // dividers inside grouped cards
-  separator: 'rgba(255, 255, 255, 0.06)', // strip top/bottom separators (footer)
-  separatorFaint: 'rgba(255, 255, 255, 0.05)',
+  default: 'rgba(255, 255, 255, 0.08)', // wells, tiles, grouped cards, segmented track (--b1)
+  card: 'rgba(255, 255, 255, 0.08)',    // block / section cards
+  pill: 'rgba(255, 255, 255, 0.12)',    // inline pills (slightly stronger)
+  dashed: '#3A3A47',                    // dashed "tap to add" suggestion chips (mockup .dash)
+  muted: '#2A2A33',                     // "Next"/"Back" button border
+  hairline: 'rgba(255, 255, 255, 0.08)', // dividers inside grouped cards (--hair)
+  separator: 'rgba(255, 255, 255, 0.08)', // strip top/bottom separators (footer)
+  separatorFaint: 'rgba(255, 255, 255, 0.06)',
   well: 'rgba(255, 255, 255, 0.1)',     // outline on translucent input wells
 } as const;
 

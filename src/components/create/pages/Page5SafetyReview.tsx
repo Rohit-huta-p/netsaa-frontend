@@ -3,8 +3,9 @@
 // Page 5 of the GigForm v2 flow. Runs hard + soft + trust checks on the
 // in-progress form state (memoized), passes the result list to
 // GuardrailPanel, and shows an artist-side preview via GigDetails with
-// the transformed payload. Publish is disabled while any hard issue is
-// unresolved; draft save is always allowed.
+// the transformed payload. The Publish / Save-draft CTAs are NOT here —
+// they live in the pinned PublishFooter (rendered by GigFormV2 outside
+// the ScrollView); this page is the preview + readiness checklist only.
 //
 // Phase 4D — adds a hirer-facing contract preview card between safety
 // checks and the artist-side preview. Uses the Phase 4B-Lite primitives
@@ -12,7 +13,7 @@
 // artists will see at apply time.
 
 import React, { useMemo } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import GuardrailPanel from '../guardrails/GuardrailPanel';
 import {
   runHardChecks,
@@ -43,9 +44,6 @@ function fieldToPage(field?: string): number {
 export interface Page5Props {
   formState: CheckableFormState;
   previewGig: any; // transformed payload matching the Gig shape consumed by GigDetails
-  isLoading: boolean;
-  onDraft: () => void;
-  onPublish: () => void;
   /**
    * Phase 4D — hirer's display name passed in from GigFormV2 (sourced from
    * authStore). Surfaced inside the generated contract PDF so the hirer
@@ -59,22 +57,41 @@ export interface Page5Props {
 export default function Page5SafetyReview({
   formState,
   previewGig,
-  isLoading,
-  onDraft,
-  onPublish,
   hirerName,
   onNavigateToPage,
 }: Page5Props) {
-  const { issues, hardCount } = useMemo(() => {
+  const { issues, passed } = useMemo(() => {
     const all = [
       ...runHardChecks(formState),
       ...runSoftChecks(formState),
       ...runTrustSignals(formState),
     ];
-    return { issues: all, hardCount: all.filter((i) => i.severity === 'hard').length };
-  }, [formState]);
 
-  const canPublish = hardCount === 0;
+    // Green "passed" rows are derived from the ACTUAL form state, not from the
+    // absence of an issue field — so we never claim a dimension cleared when it
+    // hasn't (e.g. "Pay shown upfront" must not show while pay is TBD).
+    const SAFETY_IDS = new Set([
+      'MODEL_NUDITY_REQUIRED',
+      'UNPAID_NUDITY',
+      'UNDERAGE_ADULT',
+      'PRIVATE_VENUE',
+    ]);
+    const amt = (v: unknown) => {
+      const n = parseFloat(String(v ?? ''));
+      return Number.isFinite(n) ? n : 0;
+    };
+    const comp = formState.compensation;
+    const payShown =
+      comp?.structure !== 'tbd' && (amt(comp?.amount) > 0 || amt(comp?.minAmount) > 0);
+    const descOk = !!formState.description && formState.description.trim().length > 0;
+
+    const passedRows: string[] = [];
+    if (!all.some((i) => SAFETY_IDS.has(i.id))) passedRows.push('No safety or legal flags');
+    if (payShown) passedRows.push('Pay shown upfront');
+    if (descOk) passedRows.push('Description looks complete');
+
+    return { issues: all, passed: passedRows };
+  }, [formState]);
 
   const handleIssuePress = onNavigateToPage
     ? (issue: GuardrailIssue) => onNavigateToPage(fieldToPage(issue.field))
@@ -106,8 +123,15 @@ export default function Page5SafetyReview({
 
   return (
     <View style={styles.container}>
-      <Text style={styles.sectionLabel}>Safety checks</Text>
-      <GuardrailPanel issues={issues} onIssuePress={handleIssuePress} />
+      {/* Preview first — the artist-side view of the gig. */}
+      <Text style={styles.sectionLabel}>Preview · what artists see</Text>
+      <View style={styles.previewFrame}>
+        <GigDetails gig={previewGig} preview />
+      </View>
+
+      {/* Readiness checklist — seal + passed rows + blocker/tip rows. */}
+      <Text style={styles.sectionLabel}>Ready to publish</Text>
+      <GuardrailPanel issues={issues} passed={passed} onIssuePress={handleIssuePress} />
 
       {/* CONTRACTS-DISABLED: Phase 4D contract preview hidden until the
           contract artifact is restored. Block + handler retained below
@@ -173,45 +197,14 @@ export default function Page5SafetyReview({
       </View>
       */}
 
-      <Text style={styles.sectionLabel}>Preview (artist side)</Text>
-      <View style={styles.previewFrame}>
-        <GigDetails gig={previewGig} preview />
-      </View>
-
-      <View style={styles.actionRow}>
-        <TouchableOpacity
-          style={[styles.actionBtn, styles.draftBtn]}
-          onPress={onDraft}
-          disabled={isLoading}
-          accessibilityRole="button"
-          accessibilityLabel="Save draft"
-        >
-          <Text style={styles.draftLabel}>Save draft</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.actionBtn, styles.publishBtn, !canPublish && styles.publishBtnDisabled]}
-          onPress={canPublish ? onPublish : undefined}
-          disabled={!canPublish || isLoading}
-          accessibilityRole="button"
-          accessibilityLabel="Publish"
-          accessibilityState={{ disabled: !canPublish || isLoading }}
-        >
-          {isLoading ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={styles.publishLabel}>Publish</Text>
-          )}
-        </TouchableOpacity>
-      </View>
-      {!canPublish && (
-        <Text style={styles.blockText}>Resolve required fixes above before publishing.</Text>
-      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { gap: 12 },
+  // paddingBottom clears the pinned PublishFooter (GigFormV2 renders it absolute
+  // at the bottom) so the readiness card isn't hidden behind it.
+  container: { gap: 12, paddingBottom: 56 },
   sectionLabel: {
     fontFamily: 'Outfit-SemiBold',
     fontSize: 12,
@@ -221,11 +214,11 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   previewFrame: {
-    backgroundColor: '#0A0A0E',
+    backgroundColor: '#0A0A0E', // deliberate darker artist-preview frame (mockup .previewCard)
     borderRadius: 16,
     padding: 0,
     borderWidth: 1,
-    borderColor: '#1F1F23',
+    borderColor: 'rgba(255,255,255,0.08)',
     overflow: 'hidden',
     minHeight: 300,
   },
@@ -300,30 +293,5 @@ const styles = StyleSheet.create({
     color: '#FF6B35',
     fontSize: 13,
     fontWeight: '700',
-  },
-  actionRow: { flexDirection: 'row', gap: 10, marginTop: 16 },
-  actionBtn: {
-    flex: 1,
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  draftBtn: { backgroundColor: '#27272A' },
-  draftLabel: { fontFamily: 'Outfit-SemiBold', fontSize: 14, color: '#FAFAFA' },
-  publishBtn: { backgroundColor: '#FF6B35' },
-  publishBtnDisabled: { backgroundColor: '#52525B', opacity: 0.6 },
-  publishLabel: {
-    fontFamily: 'Outfit-Black',
-    fontSize: 14,
-    color: '#FFFFFF',
-    letterSpacing: 0.5,
-  },
-  blockText: {
-    fontFamily: 'Outfit-Regular',
-    fontSize: 12,
-    color: '#F59E0B',
-    textAlign: 'center',
-    marginTop: -4,
   },
 });

@@ -1,12 +1,16 @@
-/** v4 composer theme — the mockup's sheet look, using the app's loaded fonts. */
+/** v4 composer theme — the A·Minimal #121216 layered-surface system, matching the
+ *  gig create-flow (src/constants/formTokens.ts). A monotonic elevation ladder:
+ *  canvas #121216 < chip/recessed #17171C < card/menu/sheet #1C1C23 < input well #212129.
+ *  Orange (#FF6B35) is the ONLY accent. (The composer keeps its own tokens rather than
+ *  importing formTokens — the two systems share the palette but stay decoupled.) */
 export const C = {
-  bg: '#000',
-  header: '#18181C',
-  sheet: '#0A0A10',
-  card: '#121216',
-  card2: '#17171C',
-  well: '#0A0A10',
-  border: 'rgba(255,255,255,0.07)',
+  bg: '#121216',      // canvas / page background (furthest back)
+  header: '#121216',  // header strip (= canvas, A·Minimal)
+  sheet: '#1C1C23',   // bottom sheets (leave sheet) — lifted over the scrim
+  card: '#1C1C23',    // section / block cards, floating menus
+  card2: '#17171C',   // chips, recessed selects, dropdown-over-field panels
+  well: '#212129',    // input wells + image/avatar placeholders (most lifted)
+  border: 'rgba(255,255,255,0.08)',
   border2: 'rgba(255,255,255,0.12)',
   t1: '#FFFFFF',
   t2: '#F2F2F5',

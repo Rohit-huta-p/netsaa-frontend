@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import ComposerV4 from '@/components/events/composer/v4/ComposerV4';
 
-const BG = '#09090b';
+const BG = '#121216';
 
 export default function EditEventScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();

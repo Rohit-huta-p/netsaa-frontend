@@ -106,7 +106,7 @@ export default function PeopleSearchFieldV4({ roleLabel, existingUserIds, onPick
 }
 
 const st = StyleSheet.create({
-  field: { flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: C.card, borderWidth: 1, borderStyle: 'dashed', borderColor: C.border2, borderRadius: 11, paddingHorizontal: 12, paddingVertical: 11 },
+  field: { flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: C.well, borderWidth: 1, borderStyle: 'dashed', borderColor: C.border2, borderRadius: 11, paddingHorizontal: 12, paddingVertical: 11 },
   input: { flex: 1, fontFamily: F.body, fontSize: 13, color: C.t2, padding: 0 },
   dropdown: { marginTop: 8, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, borderRadius: 12, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 12, paddingVertical: 10 },

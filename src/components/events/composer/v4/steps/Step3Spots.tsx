@@ -244,7 +244,7 @@ const st = StyleSheet.create({
   sub: { fontFamily: F.body, fontSize: 13, color: C.dim, marginBottom: 18, lineHeight: 18 },
   row: { flexDirection: 'row', gap: 12 },
   miniLab: { fontFamily: F.semibold, fontSize: 11, color: C.t3, marginBottom: 5 },
-  num: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, borderRadius: 11, paddingHorizontal: 12, height: 46 },
+  num: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.well, borderWidth: 1, borderColor: C.border, borderRadius: 11, paddingHorizontal: 12, height: 46 },
   prefix: { fontFamily: F.body, fontSize: 14, color: C.dim },
   numInput: { flex: 1, fontFamily: F.body, fontSize: 14, color: C.t1, padding: 0, minWidth: 0 },
   // discount accordion
@@ -256,9 +256,9 @@ const st = StyleSheet.create({
   accMeta: { fontFamily: F.body, fontSize: 11.5, color: C.dim, marginTop: 2 },
   accX: { padding: 4 },
   accBody: { borderTopWidth: 1, borderTopColor: C.border, padding: 14, gap: 11 },
-  nameField: { backgroundColor: C.card, borderWidth: 1, borderColor: C.border, borderRadius: 11, height: 46, paddingHorizontal: 12, justifyContent: 'center' },
+  nameField: { backgroundColor: C.well, borderWidth: 1, borderColor: C.border, borderRadius: 11, height: 46, paddingHorizontal: 12, justifyContent: 'center' },
   offerNameInput: { flex: 1, fontFamily: F.body, fontSize: 14, color: C.t1, padding: 0 },
-  dateBox: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, borderRadius: 11, height: 46, paddingHorizontal: 12 },
+  dateBox: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.well, borderWidth: 1, borderColor: C.border, borderRadius: 11, height: 46, paddingHorizontal: 12 },
   dateMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
   dateTxt: { flex: 1, fontFamily: F.body, fontSize: 14, color: C.t2 },
   // group section

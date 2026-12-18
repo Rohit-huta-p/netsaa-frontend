@@ -4,7 +4,7 @@
 // Replaces the old back-chip · title · mini-dot rail with the mockup's
 // three-row header (DOCS/04-design/mockups/gigform-v2-finalized-mockup.html):
 //
-//   1. topRow   — a single "Dashboard" button (home icon), right-aligned.
+//   1. topRow   — a single "Go back" button (home icon), left-aligned.
 //                 It does NOT navigate directly; it asks the parent to open
 //                 the leave sheet (Save draft / Discard / Keep editing).
 //   2. progRow  — "N% Complete" · a thin animated bar · "N left".
@@ -135,11 +135,11 @@ export default function GigStepHeader({
           onPress={onExit}
           style={s.dash}
           accessibilityRole="button"
-          accessibilityLabel="Leave — go to dashboard"
+          accessibilityLabel="Go back"
           hitSlop={8}
         >
           <Home size={15} color={TEXT.icon} />
-          <Text style={s.dashTxt}>Dashboard</Text>
+          <Text style={s.dashTxt}>Go back</Text>
         </Pressable>
       </View>
 
@@ -214,7 +214,7 @@ const s = StyleSheet.create({
   hdr: { backgroundColor: SURFACE.header },
 
   // topRow
-  topRow: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 16, paddingTop: 10, paddingBottom: 2 },
+  topRow: { flexDirection: 'row', justifyContent: 'flex-start', paddingHorizontal: 16, paddingTop: 10, paddingBottom: 2 },
   dash: {
     flexDirection: 'row',
     alignItems: 'center',

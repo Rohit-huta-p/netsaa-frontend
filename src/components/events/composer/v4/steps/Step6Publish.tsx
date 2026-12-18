@@ -48,7 +48,7 @@ export default function Step6Publish() {
 
   return (
     <View>
-      <Text style={st.sub}>A last look, then it goes live.</Text>
+      <Text style={st.sub}>Then it goes live.</Text>
 
       <Group label="Checks">
         <View style={st.checks}>

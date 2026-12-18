@@ -10,7 +10,8 @@
     "build": "expo export --platform web && node scripts/cf-pages-fix-assets.mjs",
     "serve": "node server.js",
     "test": "jest",
-    "test:watch": "jest --watch"
+    "test:watch": "jest --watch",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@chrisai/seed": "^0.1.3",

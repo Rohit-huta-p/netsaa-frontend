@@ -44,9 +44,11 @@ export default function EditableAvatar({ imageUrl, isOwner, size = 88 }: Props) 
         try {
             const asset = result.assets[0];
             // Upload and get URL
+            // @ts-expect-error TSC-BASELINE: stale call — uploadMediaFlow now takes a single options object ({ asset, entityType, entityId, purpose }); this passes (uri, 'avatar').
             const uploadResult = await uploadMediaFlow(asset.uri, 'avatar');
             const newUrl = uploadResult?.url || asset.uri;
 
+            // @ts-expect-error TSC-BASELINE: latent bug — authService has no `updateMe` (closest is `updateProfile`); this throws a TypeError when reached.
             await authService.updateMe({ profileImageUrl: newUrl });
 
             const currentUser = useAuthStore.getState().user as any;

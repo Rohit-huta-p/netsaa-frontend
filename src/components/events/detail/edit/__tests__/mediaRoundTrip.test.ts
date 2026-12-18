@@ -14,6 +14,10 @@
 import { hydrateForm } from '../useEventEdit';
 import { buildEventPatch } from '../diffPayload';
 import { buildEventPayload } from '@/components/events/composer/v4/composerForm';
+import type { ComposerFormV4 } from '@/components/events/composer/v4/composerForm';
+
+// hydrateForm() returns Partial<ComposerFormV4> (eventToForm is lenient); these tests feed it straight
+// to buildEventPayload, so they assert the full form type.
 
 const eventWith = (media: any[]) => ({
   _id: 'evt-1',
@@ -34,7 +38,7 @@ describe('hydrateForm — lossless media rehydration', () => {
       { kind: 'photo', url: 'https://b.s3.x/p2.jpg', isHero: false, sortOrder: 2, _id: 'm2' },
       { kind: 'video', url: 'https://stream.mux.com/pid.m3u8', status: 'ready', muxPlaybackId: 'pid', uploadId: 'up', isHero: false, sortOrder: 3, _id: 'm3' },
     ];
-    const form = hydrateForm(eventWith(media));
+    const form = hydrateForm(eventWith(media)) as ComposerFormV4;
     const base = buildEventPayload(form);
     expect(base.media).toHaveLength(4);                       // nothing dropped at hydrate
 
@@ -54,7 +58,7 @@ describe('hydrateForm — lossless media rehydration', () => {
       { kind: 'photo', url: 'https://b.s3.x/cover.jpg', isHero: true },
       { kind: 'video', url: 'https://stream.mux.com/pid.m3u8', muxPlaybackId: 'pid', uploadId: 'up' }, // no status
     ];
-    const form = hydrateForm(eventWith(media));
+    const form = hydrateForm(eventWith(media)) as ComposerFormV4;
     expect(form.videos[0].status).toBe('ready');             // muxPlaybackId ⇒ ready
 
     const base = buildEventPayload(form);
@@ -72,7 +76,7 @@ describe('hydrateForm — lossless media rehydration', () => {
       { kind: 'photo', url: 'https://b.s3.x/stray.jpg', isHero: true },  // bad data: a 2nd hero
       { kind: 'photo', url: 'https://b.s3.x/p1.jpg', isHero: false },
     ];
-    const form = hydrateForm(eventWith(media));
+    const form = hydrateForm(eventWith(media)) as ComposerFormV4;
     expect(form.cover?.url).toBe('https://b.s3.x/cover.jpg');
     expect((form.photos ?? []).map((p) => p.url).sort())
       .toEqual(['https://b.s3.x/p1.jpg', 'https://b.s3.x/stray.jpg']);
@@ -88,7 +92,7 @@ describe('hydrateForm — lossless media rehydration', () => {
       { kind: 'photo', url: 'https://b.s3.x/cover.jpg', isHero: true },
       { kind: 'video', url: 'https://stream.mux.com/pid.m3u8', status: 'ready', muxPlaybackId: 'pid', uploadId: 'up' },
     ];
-    const form = hydrateForm(eventWith(media));
+    const form = hydrateForm(eventWith(media)) as ComposerFormV4;
     const base = buildEventPayload(form);
     expect(buildEventPatch(base, buildEventPayload(form))).toEqual({ body: {}, advance: [] });
   });

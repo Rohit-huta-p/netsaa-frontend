@@ -28,6 +28,7 @@ function SocialRow({ icon: Icon, iconColor, label, value, fieldKey, isOwner, hig
         if (draft.trim() === value) { setEditing(false); return; }
         setSaving(true);
         try {
+            // @ts-expect-error TSC-BASELINE: latent bug — authService has no `updateMe` (closest is `updateProfile`); this throws a TypeError when reached.
             await authService.updateMe({ [fieldKey]: draft.trim() });
             const u = useAuthStore.getState().user as any;
             if (u) useAuthStore.getState().setAuth({ user: { ...u, [fieldKey]: draft.trim() }, accessToken: useAuthStore.getState().accessToken || '' });

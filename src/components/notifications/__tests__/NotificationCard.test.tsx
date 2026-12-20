@@ -1,6 +1,8 @@
 import React from 'react';
 import { render, fireEvent, act } from '@testing-library/react-native';
+import { MessageCircleQuestionMark, MessageCircleReply, Pencil } from 'lucide-react-native';
 import { NotificationCard } from '../NotificationCard';
+import { SEMANTIC } from '@/constants/notificationsTheme';
 
 const mockMarkAsRead = jest.fn();
 const mockNavigate = jest.fn();
@@ -78,4 +80,71 @@ test('connection request shows inline actions only with a connectionId', async (
     type: 'connection', subtype: 'connection.request', title: 'Meera Nair wants to connect',
   })} />);
   expect(withoutId.queryByText('Accept')).toBeNull();
+});
+
+/* ── Gig discussion + edit notifications (BE #81 gig.comment.*, BE #84 gig.updated) ──
+ * Rows are shaped like the merged factory output and carry no entityId (like a
+ * socket-delivered row): type 'gig', server title/body, route 'gig-details'. */
+const NEW_GIG_SUBTYPES = [
+  {
+    subtype: 'gig.comment.received', Icon: MessageCircleQuestionMark, accent: SEMANTIC.orange.color,
+    title: 'New question on your gig', body: 'Priya Menon asked a question on "Kathak lead"',
+    params: { gigId: 'g1', commentId: 'c1' },
+  },
+  {
+    subtype: 'gig.comment.reply', Icon: MessageCircleReply, accent: SEMANTIC.orange.color,
+    title: 'New reply', body: 'Priya Menon replied to your comment on "Kathak lead"',
+    params: { gigId: 'g1', commentId: 'c1' },
+  },
+  {
+    subtype: 'gig.updated', Icon: Pencil, accent: SEMANTIC.amber.color,
+    title: 'Gig Updated', body: '"Kathak lead" was updated (date, pay)',
+    params: { gigId: 'g1' },
+  },
+];
+const gigRow = ({ subtype, title, body, params }: any, over: any = {}) =>
+  mk({ subtype, title, message: body, data: { route: 'gig-details', params }, ...over });
+
+describe.each(NEW_GIG_SUBTYPES)('$subtype', (c) => {
+  test('renders the stored title + body verbatim (title shown once — no duplicate eyebrow)', () => {
+    const { getAllByText, getByText } = render(<NotificationCard notification={gigRow(c)} />);
+    expect(getAllByText(c.title)).toHaveLength(1);
+    expect(getByText(c.body)).toBeTruthy();
+  });
+
+  test('renders its own icon in the subtype accent colour', () => {
+    const { UNSAFE_getByType } = render(<NotificationCard notification={gigRow(c)} />);
+    expect(UNSAFE_getByType(c.Icon).props.color).toBe(c.accent);
+  });
+
+  test('with an actor: avatar initials, and the same icon sits on the badge', () => {
+    const actorId = { _id: 'a1', displayName: 'Priya Menon' };
+    const { getByText, UNSAFE_getByType } = render(<NotificationCard notification={gigRow(c, { actorId })} />);
+    expect(getByText('PM')).toBeTruthy();
+    expect(UNSAFE_getByType(c.Icon)).toBeTruthy();
+  });
+
+  test('tap marks read and opens the gig (commentId is not appended)', () => {
+    const { getByTestId } = render(<NotificationCard notification={gigRow(c)} />);
+    fireEvent.press(getByTestId('notif-row'));
+    expect(mockMarkAsRead).toHaveBeenCalledWith('n1');
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).toHaveBeenCalledWith('/gigs/g1');
+  });
+});
+
+test('a gig-details tap with no gigId falls back to the section route', () => {
+  const { getByTestId } = render(<NotificationCard notification={mk({
+    subtype: 'gig.comment.reply', data: { route: 'gig-details', params: { commentId: 'c1' } },
+  })} />);
+  fireEvent.press(getByTestId('notif-row'));
+  expect(mockNavigate).toHaveBeenCalledWith('gig-details');
+});
+
+test('gig.cancelled keeps its existing link — its gig is hard-deleted, a detail link would 404', () => {
+  const { getByTestId } = render(<NotificationCard notification={mk({
+    subtype: 'gig.cancelled', data: { route: 'gig-details', params: { gigId: 'g1' } },
+  })} />);
+  fireEvent.press(getByTestId('notif-row'));
+  expect(mockNavigate).toHaveBeenCalledWith('gig-details');
 });

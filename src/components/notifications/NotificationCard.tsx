@@ -8,7 +8,9 @@ import { Check } from 'lucide-react-native';
 import { Notification, useNotificationsStore } from '@/stores/notificationsStore';
 import { deepLinkService } from '@/services/deepLinkService';
 import connectionService from '@/services/connectionService';
-import { N, FONT, SEMANTIC, getNotifConfig, formatStamp, resolveNotifCopy } from '@/constants/notificationsTheme';
+import {
+    N, FONT, SEMANTIC, getNotifConfig, formatStamp, resolveNotifCopy, resolveNotifTarget,
+} from '@/constants/notificationsTheme';
 
 interface NotificationCardProps {
     notification: Notification;
@@ -49,7 +51,10 @@ export const NotificationCard: React.FC<NotificationCardProps> = ({ notification
 
     const handlePress = () => {
         if (unread) markAsRead(notification._id);
-        if (notification.data?.route) deepLinkService.navigateToRoute(notification.data.route);
+        // Usually just `data.route`; for the gig discussion/edit subtypes it's the
+        // concrete /gigs/<id> (see resolveNotifTarget for why and what's left out).
+        const target = resolveNotifTarget(notification);
+        if (target) deepLinkService.navigateToRoute(target);
     };
 
     const respond = async (kind: 'accept' | 'decline') => {

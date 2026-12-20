@@ -1,5 +1,7 @@
+import { Briefcase, MessageCircleQuestionMark, MessageCircleReply, Pencil } from 'lucide-react-native';
 import {
   getNotifConfig, matchesCategory, filterByCategory, bucketCounts, formatStamp, resolveNotifCopy,
+  resolveNotifTarget,
 } from '../notificationsTheme';
 
 const mk = (over: Partial<{ type: string; subtype: string }> = {}) =>
@@ -170,5 +172,104 @@ describe('follow feature — config + categories', () => {
     expect(matchesCategory({ type: 'follow' } as any, 'network')).toBe(true);
     expect(matchesCategory({ type: 'gig' } as any, 'gigs')).toBe(true);   // gig.posted.by_followed is type gig
     expect(matchesCategory({ type: 'event' } as any, 'events')).toBe(true);
+  });
+});
+
+/* ── Gig discussion + edit notifications (BE #81 gig.comment.*, BE #84 gig.updated) ──
+ * Copy below is what the merged users-service factory stores: type 'gig', the server
+ * title/body (name-led body, so the card shows it as-is), route 'gig-details'. */
+describe('gig discussion + edit subtypes', () => {
+  const NEW = [
+    {
+      subtype: 'gig.comment.received', Icon: MessageCircleQuestionMark, semantic: 'orange',
+      title: 'New question on your gig', body: 'Priya Menon asked a question on "Kathak lead"',
+    },
+    {
+      subtype: 'gig.comment.reply', Icon: MessageCircleReply, semantic: 'orange',
+      title: 'New reply', body: 'Priya Menon replied to your comment on "Kathak lead"',
+    },
+    {
+      subtype: 'gig.updated', Icon: Pencil, semantic: 'amber',
+      title: 'Gig Updated', body: '"Kathak lead" was updated (date, pay)',
+    },
+  ] as const;
+
+  const row = (subtype: string, over: any = {}) => ({
+    _id: 'n1', userId: 'u1', type: 'gig', subtype, title: '', message: '',
+    isRead: false, createdAt: '', updatedAt: '', ...over,
+  } as any);
+
+  test.each(NEW)('$subtype resolves by its exact subtype: own icon + accent, no eyebrow', ({ subtype, Icon, semantic }) => {
+    const c = getNotifConfig(mk({ subtype }));
+    expect(c.Icon).toBe(Icon);
+    expect(c.Icon).not.toBe(Briefcase);   // orange alone can't prove this — it's also the `gig` type fallback
+    expect(c.semantic).toBe(semantic);
+    expect(c.eyebrow).toBeUndefined();    // server title already names the state
+  });
+
+  test('gig.updated is the amber "changed, take a look" family (cf. event.updated); comments are orange', () => {
+    expect(getNotifConfig(mk({ subtype: 'gig.updated' })).semantic)
+      .toBe(getNotifConfig(mk({ type: 'event', subtype: 'event.updated' })).semantic);
+  });
+
+  test.each(NEW)('$subtype shows the server title + body verbatim, even with an actor name', ({ subtype, title, body }) => {
+    const actorId = { _id: 'a1', displayName: 'Priya Menon' };
+    expect(resolveNotifCopy(row(subtype, { title, message: body, actorId }))).toEqual({ title, body });
+    // the raw backend field name (`body`, no `message`) resolves the same
+    expect(resolveNotifCopy(row(subtype, { title, body, actorId }))).toEqual({ title, body });
+  });
+
+  test('all three fall under the Gigs bucket, same as every other gig notification', () => {
+    const list = [
+      ...NEW.map((n) => mk({ subtype: n.subtype })),
+      mk({ type: 'event', subtype: 'event.updated' }),
+      mk({ type: 'message', subtype: 'message.new' }),
+    ];
+    NEW.forEach((n) => {
+      expect(matchesCategory(mk({ subtype: n.subtype }), 'gigs')).toBe(true);
+      expect(matchesCategory(mk({ subtype: n.subtype }), 'events')).toBe(false);
+      expect(matchesCategory(mk({ subtype: n.subtype }), 'network')).toBe(false);
+    });
+    expect(bucketCounts(list)).toEqual({ all: 5, gigs: 3, events: 1, network: 1 });
+    expect(filterByCategory(list, 'gigs').map((n) => n.subtype)).toEqual(NEW.map((n) => n.subtype));
+  });
+});
+
+describe('resolveNotifTarget', () => {
+  const tap = (subtype: string, data?: any) => resolveNotifTarget({ subtype, data } as any);
+  const ROUTE = 'gig-details';
+
+  test.each(['gig.comment.received', 'gig.comment.reply'])('%s opens the gig — commentId is not appended', (subtype) => {
+    expect(tap(subtype, { route: ROUTE, params: { gigId: 'g1', commentId: 'c9' } })).toBe('/gigs/g1');
+  });
+
+  test('gig.updated opens the gig', () => {
+    expect(tap('gig.updated', { route: ROUTE, params: { gigId: 'g1' } })).toBe('/gigs/g1');
+  });
+
+  test('falls back to the server route when the gigId is missing or unsafe', () => {
+    [undefined, null, '', 42, '../x', 'a/b', 'a?b', 'g 1'].forEach((gigId) => {
+      expect(tap('gig.updated', { route: ROUTE, params: { gigId } })).toBe(ROUTE);
+    });
+    expect(tap('gig.comment.reply', { route: ROUTE })).toBe(ROUTE);   // no params at all
+  });
+
+  test('only acts on the gig-details route name', () => {
+    expect(tap('gig.updated', { route: '/gigs/g9', params: { gigId: 'g1' } })).toBe('/gigs/g9');
+    expect(tap('gig.updated', { route: 'gig-applications', params: { gigId: 'g1' } })).toBe('gig-applications');
+  });
+
+  test('every other gig-details subtype is unchanged — incl. gig.cancelled, whose gig is hard-deleted', () => {
+    [
+      'gig.cancelled', 'gig.application.shortlisted', 'gig.application.hired',
+      'gig.application.rejected', 'gig.posted.by_followed',
+    ].forEach((subtype) => {
+      expect(tap(subtype, { route: ROUTE, params: { gigId: 'g1' } })).toBe(ROUTE);
+    });
+  });
+
+  test('no route → no target', () => {
+    expect(tap('gig.updated', undefined)).toBeUndefined();
+    expect(tap('gig.updated', { params: { gigId: 'g1' } })).toBeUndefined();
   });
 });

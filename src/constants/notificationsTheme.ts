@@ -6,7 +6,8 @@
 import {
   Briefcase, BadgeCheck, Clock, CalendarCheck, Calendar, MessageCircle,
   UserPlus, UserCheck, Banknote, Ban, MinusCircle, FileText, Settings,
-  Sparkles, Star, Bell, Eye, Megaphone, type LucideIcon,
+  Sparkles, Star, Bell, Eye, Megaphone, MessageCircleQuestionMark, MessageCircleReply,
+  Pencil, type LucideIcon,
 } from 'lucide-react-native';
 import type { Notification } from '@/stores/notificationsStore';
 
@@ -55,6 +56,12 @@ const BY_SUBTYPE: Record<string, NotifVisual> = {
   'gig.cancelled': { semantic: 'red', Icon: Ban, eyebrow: 'Cancelled' },
   'gig.deadline.approaching': { semantic: 'amber', Icon: Clock, eyebrow: 'Deadline' },
   'gig.posted.by_followed': { semantic: 'orange', Icon: Briefcase }, // someone you follow posted a gig
+  // Gig discussion (Q&A) + edits. No eyebrows on these three: the server title
+  // already names the state ("New question on your gig" / "New reply" / "Gig
+  // Updated") and is shown verbatim, so an eyebrow would just repeat it.
+  'gig.comment.received': { semantic: 'orange', Icon: MessageCircleQuestionMark }, // a new question on YOUR gig → its owner
+  'gig.comment.reply': { semantic: 'orange', Icon: MessageCircleReply },            // someone replied to YOUR comment
+  'gig.updated': { semantic: 'amber', Icon: Pencil },                              // a gig you applied to changed (date/pay/location/deadline) — cf. event.updated
   'event.registration.success': { semantic: 'green', Icon: CalendarCheck },
   'event.reservation.expiring': { semantic: 'amber', Icon: Clock, eyebrow: 'Expiring' },
   'event.cancelled': { semantic: 'red', Icon: Ban, eyebrow: 'Cancelled' },
@@ -223,6 +230,47 @@ export function resolveNotifCopy(n: Notification): { title: string; body?: strin
     default:
       return { title: serverTitle, body };
   }
+}
+
+/* ── tap target ── */
+
+// Subtypes whose tap opens the SPECIFIC gig (`data.params.gigId`) rather than the
+// legacy section-level link. Deliberately an allow-list: every other
+// `gig-details` notification keeps today's behaviour. Widen it one subtype at a
+// time — but NOT `gig.cancelled`: its gig is hard-deleted (deleteGig) before the
+// bell fires, so a detail link would 404 on the "Oops!" screen.
+const OPENS_SPECIFIC_GIG: ReadonlySet<string> = new Set([
+  'gig.comment.received', 'gig.comment.reply', 'gig.updated',
+]);
+const SAFE_ID = /^[A-Za-z0-9_-]+$/; // same charset deepLinkService.SUPPORTED_ROUTES accepts
+
+/** What a tap on this notification should navigate to (the argument for
+ *  `deepLinkService.navigateToRoute`), or undefined when it carries no route.
+ *
+ *  `navigateToRoute` has no params channel: its ROUTE_MAP sends `gig-details` to
+ *  the Gigs board and drops `gigId` (NOTIFICATIONS_CROSS_SESSION.md §6). For the
+ *  allow-listed subtypes we hand it the concrete `/gigs/<id>` path instead.
+ *  `gigId` is read from `data.params` — never `entityId`, which socket-delivered
+ *  rows don't carry.
+ *
+ *  We deliberately do NOT append `commentId` or `?tab=discussion`: nothing reads
+ *  them yet (GigDetails ignores its `tab` prop; HirerGigHub takes none; the
+ *  discussion thread can't scroll to a comment), so the tap lands on the gig
+ *  itself. Any other notification — or a missing/unsafe id — falls back to the
+ *  server's route verbatim, exactly as before. */
+export function resolveNotifTarget(n: Pick<Notification, 'subtype' | 'data'>): string | undefined {
+  const route = n.data?.route;
+  if (!route) return undefined;
+  const gigId = n.data?.params?.gigId;
+  if (
+    route === 'gig-details' &&
+    OPENS_SPECIFIC_GIG.has(n.subtype) &&
+    typeof gigId === 'string' &&
+    SAFE_ID.test(gigId)
+  ) {
+    return `/gigs/${gigId}`;
+  }
+  return route;
 }
 
 /* ── category filter tabs ── */

@@ -242,9 +242,9 @@ export function resolveNotifCopy(n: Notification): { title: string; body?: strin
 //     gig opens whatever its status (closed/expired/paused included).
 //   • gig.posted.by_followed → a follower. Followers are NOT role-filtered, so a
 //     creative lead following a creative lead gets this bell too; they can't apply
-//     (`canApply` 403s, surfaced by GigApplyModal as an Alert) but the board they'd
-//     otherwise land on doesn't contain the gig either — the detail is still the
-//     better landing.
+//     (`canApply` 403s; GigApplyModal shows it as an Alert, which is a no-op on
+//     react-native-web, so silent there) but the board they'd otherwise land on
+//     doesn't contain the gig either — the detail is still the better landing.
 // NOT `gig.cancelled`: its gig is hard-deleted (deleteGig) before the bell fires,
 // so a detail link would 404 on the "Oops!" screen — the board is the right landing.
 const OPENS_SPECIFIC_GIG: ReadonlySet<string> = new Set([
@@ -277,12 +277,16 @@ const OPENS_APPLICANTS: ReadonlySet<string> = new Set(['gig.application.received
  *   • `gig-details` + an allow-listed subtype → `/gigs/<id>` (see OPENS_SPECIFIC_GIG).
  *   • `gig-applications` → `/gigs/<id>/applicants` (GigApplicantsAllScreen): the gig
  *     owner's uncapped applicant list, newest first, "applied" stage; a non-owner is
- *     redirected to the gig. Chosen over the owner hub (`/gigs/<id>`) because the
- *     hub's default rating sort + 5-card preview ranks an unrated newcomer last, i.e.
- *     usually below the fold. Known limits: the screen pre-selects the venue city
- *     (skipped only when it gets `?q=`), so an applicant from elsewhere sits behind
- *     that default chip; its header doesn't name the gig; neither screen can focus
- *     one applicant. Allow-listed like `gig-details` (OPENS_APPLICANTS), except that
+ *     redirected to the gig. A judgment call against the owner hub (`/gigs/<id>`, which
+ *     every other "see this gig's applicants" entry uses): this list stays newest-first
+ *     and uncapped if applicant ratings are ever populated, whereas the hub defaults to
+ *     a rating sort over a 5-card preview. TODAY every application is unrated (the JWT
+ *     carries no rating and nothing writes averageRating), so the hub is newest-first
+ *     too — and would also name the gig and have no city pre-filter. Switching is one
+ *     string. Known limits of this screen: it pre-selects the venue city (skipped only
+ *     when it gets `?q=`), so an applicant from elsewhere sits behind that default
+ *     chip; its header doesn't name the gig; neither screen can focus one applicant.
+ *     Allow-listed like `gig-details` (OPENS_APPLICANTS), except that
  *     a payload with no subtype at all is accepted on the route name: its only
  *     emitter is `gig.application.received` → the gig's owner, so the owner's push
  *     tap works while push `data` carries no subtype. Any OTHER subtype on this

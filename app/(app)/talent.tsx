@@ -4,7 +4,7 @@ import Animated from 'react-native-reanimated';
 import { useBottomNavScroll, NAV_SCROLL_EVENT_THROTTLE } from '@/components/nav/navVisibility';
 import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Search, Filter, X } from 'lucide-react-native';
+import { Search, Filter, X, Users } from 'lucide-react-native';
 import {
     directoryService,
     DirectoryPerson,
@@ -18,6 +18,28 @@ import { useAuthStore } from '@/stores/authStore';
 import { InviteSheet } from '@/components/talent/InviteSheet';
 import { PersonCard, ConnState } from '@/components/talent/PersonCard';
 import { TalentFilterSheet } from '@/components/talent/TalentFilterSheet';
+
+// A·Minimal palette (locked tokens — same family as /network, gigs, CL home).
+// Filters are greyscale; orange is reserved for the primary Connect action.
+const C = {
+    bg: '#121216',
+    tile: '#1C1C23',
+    well: '#212129',
+    avatarbg: '#2A2A33',
+    hair: 'rgba(255,255,255,0.06)',
+    hair2: 'rgba(255,255,255,0.10)',
+    t0: '#FFFFFF',
+    t1: '#D4D4D8',
+    t2: '#A1A1AA',
+    t3: '#8B8B99',
+    t4: '#6B6B78',
+    orange: '#FF6B35',
+    orangeSoft: 'rgba(255,107,53,0.12)',
+    orangeLine: 'rgba(255,107,53,0.30)',
+    ink: '#190B05',
+    offwhite: '#E8E8EC',
+    offwhiteText: '#1C1C23',
+};
 
 const CATEGORIES = [
     'Dancer',
@@ -182,23 +204,45 @@ export default function Talent() {
             : []),
     ];
 
+    const hasFilters = activeFilterCount(filters) > 0;
+
     return (
         <>
             <Stack.Screen options={{ headerShown: false }} />
-            <View style={{ flex: 1, backgroundColor: '#09090b', paddingTop: 12, paddingHorizontal: 20 }}>
-                <View style={{ marginBottom: 14 }}>
+            <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: 12, paddingHorizontal: 20 }}>
+                <View
+                    style={{
+                        flexDirection: 'row',
+                        alignItems: 'flex-end',
+                        justifyContent: 'space-between',
+                        marginBottom: 14,
+                    }}
+                >
                     <Text
                         style={{
                             fontFamily: 'DMSerifDisplay_400Regular',
-                            color: '#f4f4f5',
-                            fontSize: 22,
+                            color: C.t0,
+                            fontSize: 24,
                         }}
                     >
                         Find talent
                     </Text>
+                    {!isLoading && (
+                        <Text
+                            style={{
+                                fontFamily: 'SpaceMono',
+                                color: C.t3,
+                                fontSize: 10,
+                                letterSpacing: 0.4,
+                                paddingBottom: 4,
+                            }}
+                        >
+                            {people.length} {people.length === 1 ? 'person' : 'people'}
+                        </Text>
+                    )}
                 </View>
 
-                {/* Search + craft-filter funnel */}
+                {/* Search + filter funnel */}
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }}>
                     <View
                         style={{
@@ -206,30 +250,31 @@ export default function Talent() {
                             flexDirection: 'row',
                             alignItems: 'center',
                             gap: 8,
-                            backgroundColor: '#15151C',
+                            backgroundColor: C.well,
                             borderWidth: 1,
-                            borderColor: '#20202A',
+                            borderColor: C.hair,
                             borderRadius: 12,
                             paddingHorizontal: 12,
                             paddingVertical: 9,
                         }}
                     >
-                        <Search size={16} color="#8A857B" />
+                        <Search size={16} color={C.t3} />
                         <TextInput
                             value={q}
                             onChangeText={setQ}
                             placeholder="Search dancers, choreographers…"
-                            placeholderTextColor="#52525b"
+                            placeholderTextColor={C.t3}
                             style={{
                                 flex: 1,
                                 fontFamily: 'Outfit-Regular',
-                                color: '#f4f4f5',
+                                color: C.t0,
                                 fontSize: 13,
                             }}
                         />
                     </View>
 
-                    {/* Funnel → opens the filter panel. Orange + count badge when filters are active. */}
+                    {/* Funnel → opens the filter panel. Greyscale: fills grey (not orange)
+                        when filters are active, with an off-white count badge. */}
                     <Pressable
                         onPress={() => setFilterOpen(true)}
                         accessibilityLabel="open-filters"
@@ -238,18 +283,14 @@ export default function Talent() {
                             height: 44,
                             borderRadius: 12,
                             borderWidth: 1,
-                            borderColor: activeFilterCount(filters) > 0 ? '#FF6B35' : '#20202A',
-                            backgroundColor:
-                                activeFilterCount(filters) > 0 ? 'rgba(255,107,53,0.08)' : '#15151C',
+                            borderColor: hasFilters ? C.hair2 : C.hair,
+                            backgroundColor: hasFilters ? C.avatarbg : C.well,
                             alignItems: 'center',
                             justifyContent: 'center',
                         }}
                     >
-                        <Filter
-                            size={18}
-                            color={activeFilterCount(filters) > 0 ? '#FF6B35' : '#8A857B'}
-                        />
-                        {activeFilterCount(filters) > 0 && (
+                        <Filter size={18} color={hasFilters ? C.t0 : C.t2} />
+                        {hasFilters && (
                             <View
                                 style={{
                                     position: 'absolute',
@@ -258,7 +299,7 @@ export default function Talent() {
                                     minWidth: 16,
                                     height: 16,
                                     borderRadius: 8,
-                                    backgroundColor: '#FF6B35',
+                                    backgroundColor: C.offwhite,
                                     alignItems: 'center',
                                     justifyContent: 'center',
                                     paddingHorizontal: 3,
@@ -267,7 +308,7 @@ export default function Talent() {
                                 <Text
                                     style={{
                                         fontFamily: 'Outfit-SemiBold',
-                                        color: '#fff',
+                                        color: C.offwhiteText,
                                         fontSize: 10,
                                     }}
                                 >
@@ -286,35 +327,37 @@ export default function Talent() {
                         { k: 'creative_lead', l: 'Creative Leads' },
                         // Agencies are hidden from creative_lead viewers.
                         ...(isCreativeLead ? [] : [{ k: 'agency', l: 'Agencies' }]),
-                    ].map((r) => (
-                        <Pressable
-                            key={r.l}
-                            onPress={() => setRole(r.k)}
-                            style={{
-                                borderWidth: 1,
-                                borderColor: role === r.k ? '#FF6B35' : '#2A2A33',
-                                backgroundColor:
-                                    role === r.k ? 'rgba(255,107,53,0.08)' : 'transparent',
-                                borderRadius: 99,
-                                paddingHorizontal: 11,
-                                paddingVertical: 5,
-                                marginRight: 6,
-                            }}
-                        >
-                            <Text
+                    ].map((r) => {
+                        const active = role === r.k;
+                        return (
+                            <Pressable
+                                key={r.l}
+                                onPress={() => setRole(r.k)}
                                 style={{
-                                    fontFamily: 'Outfit-Regular',
-                                    color: role === r.k ? '#FF6B35' : '#C9C4BA',
-                                    fontSize: 12,
+                                    borderWidth: 1,
+                                    borderColor: C.hair2,
+                                    backgroundColor: active ? C.avatarbg : 'transparent',
+                                    borderRadius: 99,
+                                    paddingHorizontal: 11,
+                                    paddingVertical: 5,
+                                    marginRight: 6,
                                 }}
                             >
-                                {r.l}
-                            </Text>
-                        </Pressable>
-                    ))}
+                                <Text
+                                    style={{
+                                        fontFamily: active ? 'Outfit-SemiBold' : 'Outfit-Regular',
+                                        color: active ? C.t0 : C.t2,
+                                        fontSize: 12,
+                                    }}
+                                >
+                                    {r.l}
+                                </Text>
+                            </Pressable>
+                        );
+                    })}
                 </View>
 
-                {/* Active filters — removable chips (the funnel above opens the panel) */}
+                {/* Active filters — removable off-white chips (the funnel opens the panel) */}
                 {chips.length > 0 && (
                     <View
                         style={{
@@ -334,8 +377,8 @@ export default function Talent() {
                                     alignItems: 'center',
                                     gap: 6,
                                     borderWidth: 1,
-                                    borderColor: '#FF6B35',
-                                    backgroundColor: 'rgba(255,107,53,0.08)',
+                                    borderColor: C.offwhite,
+                                    backgroundColor: C.offwhite,
                                     borderRadius: 99,
                                     paddingLeft: 12,
                                     paddingRight: 8,
@@ -345,13 +388,13 @@ export default function Talent() {
                                 <Text
                                     style={{
                                         fontFamily: 'Outfit-SemiBold',
-                                        color: '#FF6B35',
+                                        color: C.offwhiteText,
                                         fontSize: 12,
                                     }}
                                 >
                                     {chip.label}
                                 </Text>
-                                <X size={13} color="#FF6B35" />
+                                <X size={13} color={C.t4} />
                             </Pressable>
                         ))}
                     </View>
@@ -359,7 +402,7 @@ export default function Talent() {
 
                 {/* Results */}
                 {isLoading ? (
-                    <ActivityIndicator color="#FF6B35" style={{ marginTop: 40 }} />
+                    <ActivityIndicator color={C.orange} style={{ marginTop: 40 }} />
                 ) : (
                     <Animated.FlatList
                         data={people}
@@ -368,17 +411,46 @@ export default function Talent() {
                         scrollEventThrottle={NAV_SCROLL_EVENT_THROTTLE}
                         contentContainerStyle={{ paddingBottom: navClearance }}
                         ListEmptyComponent={
-                            <Text
-                                style={{
-                                    fontFamily: 'Outfit-Regular',
-                                    color: '#71717a',
-                                    fontSize: 13,
-                                    textAlign: 'center',
-                                    marginTop: 40,
-                                }}
-                            >
-                                No one matches yet. Try a different search.
-                            </Text>
+                            <View style={{ marginTop: 60, alignItems: 'center', paddingHorizontal: 24 }}>
+                                <View
+                                    style={{
+                                        width: 64,
+                                        height: 64,
+                                        borderRadius: 32,
+                                        backgroundColor: C.orangeSoft,
+                                        borderWidth: 1,
+                                        borderColor: C.orangeLine,
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        marginBottom: 16,
+                                    }}
+                                >
+                                    <Users size={26} color={C.orange} strokeWidth={2} />
+                                </View>
+                                <Text
+                                    style={{
+                                        fontFamily: 'DMSerifDisplay_400Regular',
+                                        color: C.t0,
+                                        fontSize: 20,
+                                        marginBottom: 8,
+                                        textAlign: 'center',
+                                    }}
+                                >
+                                    No one matches yet
+                                </Text>
+                                <Text
+                                    style={{
+                                        fontFamily: 'Outfit-Regular',
+                                        color: C.t3,
+                                        fontSize: 12.5,
+                                        lineHeight: 19,
+                                        textAlign: 'center',
+                                        maxWidth: 230,
+                                    }}
+                                >
+                                    Try a different search or clear a filter to see more of the community.
+                                </Text>
+                            </View>
                         }
                         renderItem={({ item }) => {
                             const isSelf = !!currentUserId && item._id === String(currentUserId);

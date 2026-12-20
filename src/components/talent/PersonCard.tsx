@@ -1,20 +1,34 @@
 // src/components/talent/PersonCard.tsx
 //
-// Shared directory talent card. The role badge sits UNDER the name (on the meta
-// line). The single right-hand action is a state-aware "Connect" pill that opens
-// the Connect sheet (connect-only and/or invite). No favourite/save heart.
+// Shared directory talent card (A·Minimal). Filled #1C1C23 tile, neutral avatar,
+// a single neutral role pill (the purple/amber/teal badges are gone), and a
+// state-aware Connect pill: solid orange (connect) · solid grey (connected) ·
+// ghost grey (pending). Orange is the one accent, reserved for the Connect action.
+// No favourite/save heart.
 import { View, Text, Pressable, Image } from 'react-native';
 import { Link2, Clock, Check, Building2 } from 'lucide-react-native';
 import { DirectoryPerson } from '@/services/directoryService';
 
-const ROLE_BADGE: Record<string, { label: string; color: string }> = {
-    artist: { label: 'Artist', color: '#A78BFA' },
-    creative_lead: { label: 'Lead', color: '#FBBF24' },
-    agency: { label: 'Agency', color: '#2DD4BF' },
+// A·Minimal palette (locked tokens — same family as /network, gigs, CL home)
+const C = {
+    tile: '#1C1C23',
+    well: '#212129',
+    avatarbg: '#2A2A33',
+    hair: 'rgba(255,255,255,0.06)',
+    hair2: 'rgba(255,255,255,0.10)',
+    t0: '#FFFFFF',
+    t1: '#D4D4D8',
+    t2: '#A1A1AA',
+    t3: '#8B8B99',
+    orange: '#FF6B35',
+    ink: '#190B05',
 };
 
-const PURPLE = '#8B5CF6';
-const GREEN = '#22C55E';
+const ROLE_LABEL: Record<string, string> = {
+    artist: 'Artist',
+    creative_lead: 'Lead',
+    agency: 'Agency',
+};
 
 export type ConnState = 'none' | 'pending' | 'connected';
 
@@ -33,7 +47,7 @@ export function PersonCard({
 }) {
     const kindKey = person.kind || person.role;
     const isAgency = kindKey === 'agency';
-    const badge = ROLE_BADGE[kindKey] ?? { label: kindKey, color: '#71717a' };
+    const roleLabel = ROLE_LABEL[kindKey] ?? kindKey;
     const initials = (person.displayName || '?')
         .split(' ')
         .filter(Boolean)
@@ -56,8 +70,9 @@ export function PersonCard({
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 11,
+                backgroundColor: C.tile,
                 borderWidth: 1,
-                borderColor: 'rgba(255,255,255,0.08)',
+                borderColor: C.hair,
                 borderRadius: 14,
                 padding: 11,
                 marginBottom: 10,
@@ -66,7 +81,7 @@ export function PersonCard({
             {person.profileImageUrl ? (
                 <Image
                     source={{ uri: person.profileImageUrl }}
-                    style={{ width: 44, height: 44, borderRadius: isAgency ? 11 : 22 }}
+                    style={{ width: 44, height: 44, borderRadius: isAgency ? 11 : 22, backgroundColor: C.avatarbg }}
                 />
             ) : (
                 <View
@@ -74,26 +89,26 @@ export function PersonCard({
                         width: 44,
                         height: 44,
                         borderRadius: isAgency ? 11 : 22,
-                        backgroundColor: badge.color + '26',
+                        backgroundColor: C.avatarbg,
                         alignItems: 'center',
                         justifyContent: 'center',
                     }}
                 >
                     {isAgency ? (
-                        <Building2 size={20} color={badge.color} />
+                        <Building2 size={20} color={C.t2} />
                     ) : (
-                        <Text style={{ fontFamily: 'Outfit-SemiBold', color: badge.color, fontSize: 15 }}>
+                        <Text style={{ fontFamily: 'Outfit-Bold', color: C.t1, fontSize: 15 }}>
                             {initials}
                         </Text>
                     )}
                 </View>
             )}
 
-            {/* Name (line 1) + role badge & meta (line 2, under the name) */}
+            {/* Name (line 1) + neutral role pill & meta (line 2, under the name) */}
             <View style={{ flex: 1, minWidth: 0 }}>
                 <Text
                     numberOfLines={1}
-                    style={{ fontFamily: 'Outfit-SemiBold', color: '#f4f4f5', fontSize: 14 }}
+                    style={{ fontFamily: 'Outfit-SemiBold', color: C.t0, fontSize: 14 }}
                 >
                     {person.displayName}
                 </Text>
@@ -101,31 +116,39 @@ export function PersonCard({
                     style={{
                         flexDirection: 'row',
                         alignItems: 'center',
-                        gap: 6,
-                        marginTop: 3,
+                        gap: 7,
+                        marginTop: 4,
                     }}
                 >
                     <View
                         style={{
-                            backgroundColor: badge.color + '26',
+                            backgroundColor: C.well,
+                            borderWidth: 1,
+                            borderColor: C.hair,
                             borderRadius: 99,
-                            paddingHorizontal: 7,
+                            paddingHorizontal: 8,
                             paddingVertical: 1,
                             flexShrink: 0,
                         }}
                     >
                         <Text
-                            style={{ fontFamily: 'Outfit-SemiBold', color: badge.color, fontSize: 10 }}
+                            style={{
+                                fontFamily: 'Outfit-SemiBold',
+                                color: C.t2,
+                                fontSize: 9.5,
+                                letterSpacing: 0.3,
+                                textTransform: 'uppercase',
+                            }}
                         >
-                            {badge.label}
+                            {roleLabel}
                         </Text>
                     </View>
                     <Text
                         numberOfLines={1}
                         style={{
                             fontFamily: 'Outfit-Regular',
-                            color: '#71717a',
-                            fontSize: 12,
+                            color: C.t3,
+                            fontSize: 11.5,
                             flexShrink: 1,
                         }}
                     >
@@ -134,19 +157,23 @@ export function PersonCard({
                 </View>
             </View>
 
-            {/* Connect pill — single action; opens the Connect sheet. State-aware label. */}
+            {/* Connect pill — single action; opens the Connect sheet. State-aware. */}
             {connState && onConnect && <ConnectButton state={connState} onConnect={onConnect} />}
         </Pressable>
     );
 }
 
 // ─── Connect pill ───────────────────────────────────────────────────────────
-// Always opens the sheet. Label reflects connection status:
-// none → "Connect" (purple), pending → "Pending" (grey), connected → "Connected" (green).
+// none → "Connect" (solid orange) · connected → "Connected" (solid grey) ·
+// pending → "Pending" (ghost grey). Always opens the sheet.
 function ConnectButton({ state, onConnect }: { state: ConnState; onConnect: () => void }) {
-    const color = state === 'connected' ? GREEN : state === 'pending' ? '#71717a' : PURPLE;
-    const label = state === 'connected' ? 'Connected' : state === 'pending' ? 'Pending' : 'Connect';
-    const Icon = state === 'connected' ? Check : state === 'pending' ? Clock : Link2;
+    const cfg =
+        state === 'connected'
+            ? { bg: C.avatarbg, border: C.avatarbg, fg: C.t1, Icon: Check, label: 'Connected' }
+            : state === 'pending'
+            ? { bg: 'transparent', border: C.hair2, fg: C.t3, Icon: Clock, label: 'Pending' }
+            : { bg: C.orange, border: C.orange, fg: C.ink, Icon: Link2, label: 'Connect' };
+    const Icon = cfg.Icon;
 
     return (
         <Pressable
@@ -167,16 +194,16 @@ function ConnectButton({ state, onConnect }: { state: ConnState; onConnect: () =
                 alignItems: 'center',
                 gap: 4,
                 borderWidth: 1,
-                borderColor: color,
-                backgroundColor: state === 'none' ? 'rgba(139,92,246,0.10)' : 'transparent',
-                borderRadius: 8,
-                paddingHorizontal: 10,
-                paddingVertical: 5,
+                borderColor: cfg.border,
+                backgroundColor: cfg.bg,
+                borderRadius: 9,
+                paddingHorizontal: 11,
+                paddingVertical: 6,
                 flexShrink: 0,
             }}
         >
-            <Icon size={13} color={color} />
-            <Text style={{ fontFamily: 'Outfit-SemiBold', color, fontSize: 11 }}>{label}</Text>
+            <Icon size={13} color={cfg.fg} />
+            <Text style={{ fontFamily: 'Outfit-SemiBold', color: cfg.fg, fontSize: 11 }}>{cfg.label}</Text>
         </Pressable>
     );
 }

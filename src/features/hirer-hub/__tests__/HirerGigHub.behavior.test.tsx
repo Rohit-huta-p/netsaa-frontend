@@ -1,5 +1,6 @@
 import React from 'react';
 import { fireEvent, render, waitFor, act } from '@testing-library/react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const mockSampleGig = {
@@ -150,6 +151,67 @@ describe('HirerGigHub', () => {
         expect(discussionProps.threaded).toBe(true);
         expect(discussionProps.hideOwnerWaitingNudge).toBe(true);
         expect(typeof discussionProps.onMessagesChange).toBe('function');
+    });
+
+    // ---- Comment deep link: /gigs/<id>?tab=discussion&commentId=<id> -------
+    // The owner receives gig.comment.received, so this is the view that tap lands on.
+    // The pane is display-toggled, not unmounted — RNTL hides `display: none` from queries
+    // by default, so ask for hidden elements explicitly (that IS what these tests assert).
+    const pane = (getByTestId: (id: string, opts?: any) => any) =>
+        getByTestId('hub-discussion-pane', { includeHiddenElements: true });
+    const paneDisplay = (getByTestId: (id: string, opts?: any) => any) =>
+        StyleSheet.flatten(pane(getByTestId).props.style).display;
+    const scrollTo = () => (ScrollView.prototype as any).scrollTo as jest.Mock;
+    const layoutAt = (y: number) => ({ nativeEvent: { layout: { x: 0, y, width: 390, height: 600 } } });
+
+    it('opens on Discussion and aims the thread at the comment for tab=discussion&commentId', async () => {
+        const { getByTestId, getByRole } = render(<HirerGigHub gigId="g1" tab="discussion" commentId="c9" />);
+        await waitFor(() => expect(discussionProps).toBeTruthy());
+        expect(getByRole('tab', { name: 'Discussion', selected: true })).toBeTruthy();
+        expect(paneDisplay(getByTestId)).toBe('flex');
+        expect(discussionProps.focusCommentId).toBe('c9');
+        expect(typeof discussionProps.onFocusCommentLayout).toBe('function');
+        await act(async () => {});
+    });
+
+    it('opens on Applicants by default — the Discussion pane stays hidden, nothing to aim at', async () => {
+        const { getByTestId, getByRole } = render(<HirerGigHub gigId="g1" />);
+        await waitFor(() => expect(discussionProps).toBeTruthy());
+        expect(getByRole('tab', { name: 'Applicants', selected: true })).toBeTruthy();
+        expect(paneDisplay(getByTestId)).toBe('none');
+        expect(discussionProps.focusCommentId).toBeUndefined();
+        await act(async () => {});
+    });
+
+    it.each(['applicants', 'bogus'])('tab=%s (e.g. the ApplicantsInbox link) still opens on Applicants; a commentId alone does nothing', async (tab) => {
+        const { getByTestId, getByRole } = render(<HirerGigHub gigId="g1" tab={tab} commentId="c9" />);
+        await waitFor(() => expect(discussionProps).toBeTruthy());
+        expect(getByRole('tab', { name: 'Applicants', selected: true })).toBeTruthy();
+        expect(paneDisplay(getByTestId)).toBe('none');
+        expect(discussionProps.focusCommentId).toBeUndefined();
+        await act(async () => {});
+    });
+
+    it('scrolls the hub page to the comment: pane y + pane top padding + reported y − margin, once', async () => {
+        const { getByTestId } = render(<HirerGigHub gigId="g1" tab="discussion" commentId="c9" />);
+        await waitFor(() => expect(discussionProps).toBeTruthy());
+        scrollTo().mockClear();
+        fireEvent(getByTestId('hub-discussion-pane'), 'layout', layoutAt(700));
+        act(() => discussionProps.onFocusCommentLayout(150));
+        await waitFor(() => expect(scrollTo()).toHaveBeenCalledWith({ y: 700 + 10 + 150 - 24, animated: true }));
+        await waitFor(() => expect(discussionProps.focusCommentId).toBeUndefined());   // one-shot
+        expect(scrollTo()).toHaveBeenCalledTimes(1);
+    });
+
+    it('drops a report that lands after the owner flipped back to Applicants (pane is hidden)', async () => {
+        const { getByTestId, getByRole } = render(<HirerGigHub gigId="g1" tab="discussion" commentId="c9" />);
+        await waitFor(() => expect(discussionProps).toBeTruthy());
+        fireEvent.press(getByRole('tab', { name: 'Applicants' }));
+        scrollTo().mockClear();                         // the tab switch itself scrolls to the top
+        fireEvent(pane(getByTestId), 'layout', layoutAt(700));
+        act(() => discussionProps.onFocusCommentLayout(150));
+        await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+        expect(scrollTo()).not.toHaveBeenCalled();
     });
 
     it('badges new comments and clears the badge + pipeline on opening Discussion', async () => {

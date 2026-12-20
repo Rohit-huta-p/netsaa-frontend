@@ -43,11 +43,16 @@ const SEARCH_CAP = 25;
 // Event detail screens. Pulls socket (live updates) + gigService for the
 // REST round-trip. No gating beyond auth: anyone signed in can read/post.
 import DiscussionTab from '@/components/common/DiscussionTab';
+import { useDiscussionFocus } from '@/components/common/useDiscussionFocus';
 
 // A·Minimal canvas (#121216) — matches gig detail / artist home / apply modal
 // and the applicant-card-D.html --canvas. Cards lift off it (see HubApplicantRow
 // / HubOverview surfaces) rather than camouflaging.
 const COLORS = { bg: '#121216', line: 'rgba(255,255,255,0.05)' };
+
+// Top padding of the Discussion pane. Named because a deep-linked comment's scroll
+// target is measured from the thread's top, which starts below it.
+const DISCUSSION_PANE_PAD_TOP = 10;
 
 type SortKey = 'rating' | 'recent';
 
@@ -80,9 +85,15 @@ function composeMetaLine(gig: any): string {
 
 type Props = {
     gigId: string;
+    /** Deep-link tab hint: `discussion` opens on the Discussion tab. Anything else
+     *  (e.g. `applicants`, which is already the default) is ignored. */
+    tab?: string;
+    /** With `tab="discussion"`: the comment to scroll to + highlight (a notification
+     *  tap). Not loaded / removed → the discussion just shows. */
+    commentId?: string;
 };
 
-export function HirerGigHub({ gigId }: Props) {
+export function HirerGigHub({ gigId, tab, commentId }: Props) {
     const router = useRouter();
     const data = useGigHubData(gigId);
     const scrollRef = useRef<ScrollView>(null);
@@ -112,7 +123,9 @@ export function HirerGigHub({ gigId }: Props) {
     useEffect(() => { setQuery(''); }, [activeStage]);
     const [menuOpen, setMenuOpen] = useState(false);
     // Top-level tab: 'applicants' (the pipeline) vs 'discussion' (the thread).
-    const [topTab, setTopTab] = useState<HubTopTab>('applicants');
+    // A comment notification deep-links straight onto Discussion (?tab=discussion).
+    const opensDiscussion = tab === 'discussion';
+    const [topTab, setTopTab] = useState<HubTopTab>(opensDiscussion ? 'discussion' : 'applicants');
 
     const handleBack = () => {
         // On the web, deep-linking to /gigs/[id] yields an empty history
@@ -140,6 +153,15 @@ export function HirerGigHub({ gigId }: Props) {
     // is fed by DiscussionTab's message list (initial fetch + live socket).
     const { badge: discussionBadge, onMessages: onDiscussionMessages } =
         useDiscussionBadge(gigId, topTab === 'discussion');
+
+    // Deep-linked comment: the thread reports where it is, this scrolls the hub's
+    // single page scroll to it. `enabled` drops a report that lands while the user
+    // has already flipped back to Applicants (the Discussion pane is hidden then).
+    const focus = useDiscussionFocus(scrollRef, {
+        commentId: opensDiscussion ? commentId : undefined,
+        enabled: topTab === 'discussion',
+        paneTopPadding: DISCUSSION_PANE_PAD_TOP,
+    });
 
     // The card list for the active stage, sorted. Hired renders via
     // HubTeamSection (cast + open slots), not this list.
@@ -411,7 +433,10 @@ export function HirerGigHub({ gigId }: Props) {
                     enables pin + delete-any owner actions (always the gig owner here);
                     the owner "waiting" nudge is hidden — the top-tab badge is the
                     single new-comment signal. */}
-                <View style={{ display: topTab === 'discussion' ? 'flex' : 'none', paddingHorizontal: 16, paddingTop: 10 }}>
+                <View
+                    testID="hub-discussion-pane"
+                    onLayout={focus.onPaneLayout}
+                    style={{ display: topTab === 'discussion' ? 'flex' : 'none', paddingHorizontal: 16, paddingTop: DISCUSSION_PANE_PAD_TOP }}>
                     <DiscussionTab
                         id={gigId}
                         type="gig"
@@ -419,6 +444,8 @@ export function HirerGigHub({ gigId }: Props) {
                         threaded
                         hideOwnerWaitingNudge
                         onMessagesChange={onDiscussionMessages}
+                        focusCommentId={focus.focusCommentId}
+                        onFocusCommentLayout={focus.onFocusCommentLayout}
                         applicantsByUserId={applicantsByUserId}
                         onOpenApplicant={(applicationId) => {
                             // Single-item mode — an asker can be any status (incl.

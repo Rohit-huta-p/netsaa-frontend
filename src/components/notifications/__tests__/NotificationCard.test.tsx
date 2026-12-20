@@ -90,16 +90,19 @@ const NEW_GIG_SUBTYPES = [
     subtype: 'gig.comment.received', Icon: MessageCircleQuestionMark, accent: SEMANTIC.orange.color,
     title: 'New question on your gig', body: 'Priya Menon asked a question on "Kathak lead"',
     params: { gigId: 'g1', commentId: 'c1' },
+    target: '/gigs/g1?tab=discussion&commentId=c1',
   },
   {
     subtype: 'gig.comment.reply', Icon: MessageCircleReply, accent: SEMANTIC.orange.color,
     title: 'New reply', body: 'Priya Menon replied to your comment on "Kathak lead"',
     params: { gigId: 'g1', commentId: 'c1' },
+    target: '/gigs/g1?tab=discussion&commentId=c1',
   },
   {
     subtype: 'gig.updated', Icon: Pencil, accent: SEMANTIC.amber.color,
     title: 'Gig Updated', body: '"Kathak lead" was updated (date, pay)',
     params: { gigId: 'g1' },
+    target: '/gigs/g1',
   },
 ];
 const gigRow = ({ subtype, title, body, params }: any, over: any = {}) =>
@@ -124,14 +127,27 @@ describe.each(NEW_GIG_SUBTYPES)('$subtype', (c) => {
     expect(UNSAFE_getByType(c.Icon)).toBeTruthy();
   });
 
-  test('tap marks read and opens the gig (commentId is not appended)', () => {
+  // Comment bells open the gig on its Discussion, aimed at the new comment; the
+  // gig-edited bell opens the gig itself.
+  test('tap marks read and opens its target', () => {
     const { getByTestId } = render(<NotificationCard notification={gigRow(c)} />);
     fireEvent.press(getByTestId('notif-row'));
     expect(mockMarkAsRead).toHaveBeenCalledWith('n1');
     expect(mockNavigate).toHaveBeenCalledTimes(1);
-    expect(mockNavigate).toHaveBeenCalledWith('/gigs/g1');
+    expect(mockNavigate).toHaveBeenCalledWith(c.target);
   });
 });
+
+test.each(['gig.comment.received', 'gig.comment.reply'])(
+  '%s with an unusable commentId still opens the Discussion',
+  (subtype) => {
+    const { getByTestId } = render(<NotificationCard notification={mk({
+      subtype, data: { route: 'gig-details', params: { gigId: 'g1', commentId: 'c1&tab=details' } },
+    })} />);
+    fireEvent.press(getByTestId('notif-row'));
+    expect(mockNavigate).toHaveBeenCalledWith('/gigs/g1?tab=discussion');
+  },
+);
 
 test('a gig-details tap with no gigId falls back to the section route', () => {
   const { getByTestId } = render(<NotificationCard notification={mk({

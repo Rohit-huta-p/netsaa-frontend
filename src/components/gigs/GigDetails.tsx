@@ -17,6 +17,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { useGigActions } from '@/hooks/useGigActions';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import DiscussionTab from '@/components/common/DiscussionTab';
+import { useDiscussionFocus } from '@/components/common/useDiscussionFocus';
 
 import { buildGigDetailVM } from './detail/gigDetailVM';
 import { GigHeaderBlock } from './detail/GigHeaderBlock';
@@ -36,13 +37,17 @@ interface GigDetailsProps {
     gig: any;
     /** Auto-opens GigApplyModal prefilled from this draft (DraftsSection resume). */
     resumeDraftId?: string;
-    /** Deep-link tab hint (legacy; organizer-only values are ignored here). */
+    /** Deep-link tab hint: `discussion` opens on the Discussion tab. Anything else
+     *  (incl. the organizer-only `applicants`) is ignored here. */
     tab?: string;
+    /** With `tab="discussion"`: the comment to scroll to + highlight (a notification
+     *  tap). Not loaded / removed → the discussion just shows. */
+    commentId?: string;
     /** Create-flow Page-5 preview: Details only — no tabs / Apply / modals. */
     preview?: boolean;
 }
 
-export const GigDetails: React.FC<GigDetailsProps> = ({ gig, resumeDraftId, preview }) => {
+export const GigDetails: React.FC<GigDetailsProps> = ({ gig, resumeDraftId, tab, commentId, preview }) => {
     const router = useRouter();
     // The gig detail route hides the global bottom nav (see HIDE_NAV_PATTERNS in
     // BottomNav), so the sticky Apply + scroll padding reserve the safe-area
@@ -71,7 +76,13 @@ export const GigDetails: React.FC<GigDetailsProps> = ({ gig, resumeDraftId, prev
         }, [gig._id, handleApply])
     );
 
-    const [activeTab, setActiveTab] = useState<GigTabKey>('details');
+    // Deep link (e.g. a comment notification): open straight on Discussion and, when
+    // a commentId rides along, scroll it into view. The page scrolls as one, so the
+    // scroll happens here — the thread only reports where the comment is.
+    const opensDiscussion = !preview && tab === 'discussion';
+    const [activeTab, setActiveTab] = useState<GigTabKey>(opensDiscussion ? 'discussion' : 'details');
+    const scrollRef = useRef<ScrollView>(null);
+    const focus = useDiscussionFocus(scrollRef, { commentId: opensDiscussion ? commentId : undefined });
 
     const vm = buildGigDetailVM(gig);
 
@@ -98,6 +109,7 @@ export const GigDetails: React.FC<GigDetailsProps> = ({ gig, resumeDraftId, prev
     return (
         <View style={styles.root}>
             <ScrollView
+                ref={scrollRef}
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={{ paddingBottom: preview ? 28 : insets.bottom + 130 }}
             >
@@ -117,8 +129,16 @@ export const GigDetails: React.FC<GigDetailsProps> = ({ gig, resumeDraftId, prev
                         {activeTab === 'details' && <DetailsTab vm={vm} />}
                         {activeTab === 'producer' && <ProducerPanel vm={vm} onViewProfile={onViewProfile} />}
                         {activeTab === 'discussion' && (
-                            <View style={{ paddingHorizontal: 16 }}>
-                                <DiscussionTab id={gig._id} type="gig" ownerId={organizerId} inline threaded />
+                            <View testID="gig-discussion-pane" style={{ paddingHorizontal: 16 }} onLayout={focus.onPaneLayout}>
+                                <DiscussionTab
+                                    id={gig._id}
+                                    type="gig"
+                                    ownerId={organizerId}
+                                    inline
+                                    threaded
+                                    focusCommentId={focus.focusCommentId}
+                                    onFocusCommentLayout={focus.onFocusCommentLayout}
+                                />
                             </View>
                         )}
                     </>

@@ -136,6 +136,18 @@ interface DiscussionTabProps {
      * from a not-yet-loaded one. Optional; other callers pass nothing.
      */
     onMessagesChange?: (messages: DiscussionMessage[], loading: boolean) => void;
+    /**
+     * Gig threaded view only — a deep link (notification tap) to one comment: scroll
+     * target + highlight. A reply is found inside its thread. Ignored if the comment
+     * isn't loaded or was removed. Events never set this.
+     */
+    focusCommentId?: string;
+    /**
+     * Receives the target's top edge (px from the top of this thread) once it is laid
+     * out. The thread sits inside the screen's own ScrollView, so the screen adds its
+     * pane offset and does the scrolling — see useDiscussionFocus.
+     */
+    onFocusCommentLayout?: (y: number) => void;
 }
 
 /* ================= HELPERS ================= */
@@ -154,7 +166,7 @@ const deletedLabel = (reason?: 'self' | 'organizer' | 'admin') => {
 
 /* ================= COMPONENT ================= */
 
-export default function DiscussionTab({ id, type, ownerId, inline = false, variant = 'default', threaded = false, applicantsByUserId, onOpenApplicant, hideOwnerWaitingNudge = false, onMessagesChange }: DiscussionTabProps) {
+export default function DiscussionTab({ id, type, ownerId, inline = false, variant = 'default', threaded = false, applicantsByUserId, onOpenApplicant, hideOwnerWaitingNudge = false, onMessagesChange, focusCommentId, onFocusCommentLayout }: DiscussionTabProps) {
     const glass = variant === 'glass';
     const [messages, setMessages] = useState<DiscussionMessage[]>([]);
     const [inputText, setInputText] = useState("");
@@ -435,6 +447,8 @@ export default function DiscussionTab({ id, type, ownerId, inline = false, varia
                 applicantsByUserId={applicantsByUserId}
                 onOpenApplicant={onOpenApplicant}
                 hideOwnerWaitingNudge={hideOwnerWaitingNudge}
+                focusCommentId={focusCommentId}
+                onFocusCommentLayout={onFocusCommentLayout}
             />
         );
     }

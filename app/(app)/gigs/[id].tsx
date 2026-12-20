@@ -12,8 +12,8 @@ import { HirerGigHub } from '@/features/hirer-hub/HirerGigHub';
 
 export default function GigDetailsPage() {
     const { width, height } = useWindowDimensions();
-    const params = useLocalSearchParams<{ id?: string; resumeDraftId?: string; tab?: string }>();
-    const { id, resumeDraftId, tab } = params;
+    const params = useLocalSearchParams<{ id?: string; resumeDraftId?: string; tab?: string; commentId?: string }>();
+    const { id, resumeDraftId, tab, commentId } = params;
     const gigId = Array.isArray(id) ? id[0] : id;
     // When navigating from DraftsSection (Plan 2, Task 17) we receive a
     // ?resumeDraftId=<id> query param. The GigDetails child reads this and
@@ -25,7 +25,11 @@ export default function GigDetailsPage() {
     // Plan 3, Task 14 — ApplicantsInbox row taps route here with
     // ?tab=applicants to preselect the applications tab on the gig detail
     // page for organizers. Same array→string normalization pattern.
+    // Comment notifications (gig.comment.received / .reply) arrive as
+    // ?tab=discussion&commentId=<id>: both views open on Discussion and scroll to
+    // + highlight that comment (the owner's HirerGigHub as well as GigDetails).
     const tabNormalized = Array.isArray(tab) ? tab[0] : tab;
+    const commentIdNormalized = Array.isArray(commentId) ? commentId[0] : commentId;
     const { data: gig, isLoading, error } = useGig(gigId || '');
     const user = useAuthStore((state) => state.user);
     const isOrganizer = user?.role === 'organizer';
@@ -82,7 +86,7 @@ export default function GigDetailsPage() {
         const organizerId = typeof gig.organizerId === 'object' ? gig.organizerId?._id : gig.organizerId;
         const isOwner = !!user._id && !!organizerId && String(user._id) === String(organizerId);
         if (isOwner) {
-            return <HirerGigHub gigId={gigId!} />;
+            return <HirerGigHub gigId={gigId!} tab={tabNormalized} commentId={commentIdNormalized} />;
         }
     }
 
@@ -133,7 +137,7 @@ export default function GigDetailsPage() {
 
             {/* Main Content */}
             <View className="flex-1 relative z-10">
-                <GigDetails gig={gig} resumeDraftId={resumeDraftIdNormalized} tab={tabNormalized} />
+                <GigDetails gig={gig} resumeDraftId={resumeDraftIdNormalized} tab={tabNormalized} commentId={commentIdNormalized} />
             </View>
         </View>
     );

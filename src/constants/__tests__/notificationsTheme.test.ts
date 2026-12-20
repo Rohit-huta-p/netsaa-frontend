@@ -1,7 +1,7 @@
 import { Briefcase, MessageCircleQuestionMark, MessageCircleReply, Pencil } from 'lucide-react-native';
 import {
   getNotifConfig, matchesCategory, filterByCategory, bucketCounts, formatStamp, resolveNotifCopy,
-  resolveNotifTarget,
+  resolveNotifTarget, resolvePushTarget,
 } from '../notificationsTheme';
 
 const mk = (over: Partial<{ type: string; subtype: string }> = {}) =>
@@ -282,8 +282,7 @@ describe('resolveNotifTarget', () => {
 
   test('every other gig-details subtype is unchanged — incl. gig.cancelled, whose gig is hard-deleted', () => {
     [
-      'gig.cancelled', 'gig.application.shortlisted', 'gig.application.hired',
-      'gig.application.rejected', 'gig.posted.by_followed',
+      'gig.cancelled', 'gig.deadline.approaching', 'gig.something.new',
     ].forEach((subtype) => {
       expect(tap(subtype, { route: ROUTE, params: { gigId: 'g1' } })).toBe(ROUTE);
       // …even if a commentId happens to ride along: only the two comment bells open Discussion.
@@ -294,5 +293,141 @@ describe('resolveNotifTarget', () => {
   test('no route → no target', () => {
     expect(tap('gig.updated', undefined)).toBeUndefined();
     expect(tap('gig.updated', { params: { gigId: 'g1' } })).toBeUndefined();
+  });
+});
+
+/* ── The remaining gig bells: applicant statuses, follower, owner ──
+ * Its own block so the #249 comment/edit tests above stay as they were. Rows carry
+ * the exact `data` the users-service factory emits (notification.factory.ts):
+ * `gig-details` + { gigId } for everything except gig.application.received
+ * (`gig-applications` + { gigId, applicationId }). The comment subtypes are
+ * deliberately not asserted here. */
+describe('resolveNotifTarget — applicant, follower and owner bells', () => {
+  const tap = (subtype: string | undefined, data?: any) => resolveNotifTarget({ subtype, data } as any);
+  const ROUTE = 'gig-details';
+  const APPLICANTS = 'gig-applications';
+  const detail = { route: ROUTE, params: { gigId: 'g1' } };
+  const owner = { route: APPLICANTS, params: { gigId: 'g1', applicationId: 'a7' } };
+
+  test.each([
+    ['gig.application.shortlisted', '/gigs/g1', detail],         // → the applicant: the gig itself
+    ['gig.application.hired', '/gigs/g1', detail],
+    ['gig.application.rejected', '/gigs/g1', detail],
+    ['gig.posted.by_followed', '/gigs/g1', detail],              // → a follower: the gig itself
+    ['gig.application.received', '/gigs/g1/applicants', owner],  // → the gig's owner: that gig's applicants
+    // → the board: the gig is HARD-DELETED (deleteGig) before this bell fires, so a detail link 404s into "Oops!"
+    ['gig.cancelled', ROUTE, detail],
+  ])('%s → %s', (subtype, expected, data) => {
+    expect(tap(subtype, data)).toBe(expected);
+  });
+
+  test('only the gigId is used — applicationId is never appended', () => {
+    expect(tap('gig.application.received', owner)).toBe('/gigs/g1/applicants');
+    expect(tap('gig.application.hired', { route: ROUTE, params: { gigId: 'g1', applicationId: 'a7' } })).toBe('/gigs/g1');
+  });
+
+  test('falls back to the server route when the gigId is missing or unsafe — both rules', () => {
+    [undefined, null, '', 42, '../x', 'a/b', 'a?b', 'g 1', {}, ['g1']].forEach((gigId) => {
+      expect(tap('gig.application.hired', { route: ROUTE, params: { gigId } })).toBe(ROUTE);
+      expect(tap('gig.posted.by_followed', { route: ROUTE, params: { gigId } })).toBe(ROUTE);
+      expect(tap('gig.application.received', { route: APPLICANTS, params: { gigId } })).toBe(APPLICANTS);
+    });
+    expect(tap('gig.application.hired', { route: ROUTE })).toBe(ROUTE);               // no params at all
+    expect(tap('gig.application.received', { route: APPLICANTS })).toBe(APPLICANTS);
+  });
+
+  test('gig-details opens the gig only for the allow-list — unknown, empty and prototype-ish subtypes fall back', () => {
+    ['gig.deadline.approaching', 'gig.weird', '', 'constructor', '__proto__', 'toString'].forEach((subtype) => {
+      expect(tap(subtype, detail)).toBe(ROUTE);
+    });
+    expect(tap(undefined, detail)).toBe(ROUTE);
+  });
+
+  test('gig-applications opens the applicants for gig.application.received or for NO subtype; any other subtype falls back', () => {
+    expect(tap('gig.application.received', owner)).toBe('/gigs/g1/applicants');
+    expect(tap('', owner)).toBe('/gigs/g1/applicants');          // an absent subtype (push): one emitter owns this route
+    expect(tap(undefined, owner)).toBe('/gigs/g1/applicants');
+    ['gig.updated', 'gig.cancelled', 'gig.application.hired', 'constructor', '__proto__'].forEach((subtype) => {
+      expect(tap(subtype, owner)).toBe(APPLICANTS);
+    });
+  });
+
+  test('a route that is already a path is returned verbatim', () => {
+    expect(tap('gig.application.hired', { route: '/gigs/g9', params: { gigId: 'g1' } })).toBe('/gigs/g9');
+    expect(tap('gig.application.received', { route: '/gigs/g9/applicants', params: { gigId: 'g1' } })).toBe('/gigs/g9/applicants');
+  });
+
+  test('every other route name is untouched, even when params happen to carry a gigId', () => {
+    [
+      ['connection.request', 'connections'], ['message.new', 'chat'], ['follow.started', 'profile'],
+      ['event.updated', 'event-details'], ['event.registration.success', 'event-details'],
+      ['event.reservation.expiring', 'event-checkout'], ['payment.success', 'payment-receipt'],
+      ['payment.failed', 'payment-retry'], ['contract.sent', 'contract-details'],
+    ].forEach(([subtype, route]) => {
+      expect(tap(subtype, { route, params: { gigId: 'g1' } })).toBe(route);
+    });
+  });
+
+  test('no route → no target', () => {
+    expect(tap('gig.application.received', { params: { gigId: 'g1' } })).toBeUndefined();
+    expect(tap('gig.application.received', { route: '', params: { gigId: 'g1' } })).toBeUndefined();
+  });
+});
+
+/* ── Push taps ──
+ * `resolvePushTarget` feeds the SAME decision from the flat `data` of an
+ * expo-notifications response. What differs on the wire: `params` can be a JSON
+ * string (push.service.ts serializeData) and there is no `subtype` yet. */
+describe('resolvePushTarget — the push-tap adapter', () => {
+  const ROUTE = 'gig-details';
+  const APPLICANTS = 'gig-applications';
+  const push = (data: any) => resolvePushTarget(data);
+  const asString = (p: object) => JSON.stringify(p);
+
+  test.each([
+    'gig.application.shortlisted', 'gig.application.hired', 'gig.application.rejected',
+    'gig.posted.by_followed', 'gig.updated',
+  ])('%s with a subtype opens the gig — object or JSON-string params', (subtype) => {
+    expect(push({ route: ROUTE, subtype, notificationId: 'n1', params: { gigId: 'g1' } })).toBe('/gigs/g1');
+    expect(push({ route: ROUTE, subtype, notificationId: 'n1', params: asString({ gigId: 'g1' }) })).toBe('/gigs/g1');
+  });
+
+  test('the owner bell opens that gig\'s applicants — with a subtype, with none, and with serialized params', () => {
+    const params = { gigId: 'g1', applicationId: 'a7' };
+    expect(push({ route: APPLICANTS, subtype: 'gig.application.received', params })).toBe('/gigs/g1/applicants');
+    expect(push({ route: APPLICANTS, params })).toBe('/gigs/g1/applicants');                // today's payload: no subtype
+    expect(push({ route: APPLICANTS, params: asString(params) })).toBe('/gigs/g1/applicants');
+    expect(push({ route: APPLICANTS, subtype: 'gig.updated', params })).toBe(APPLICANTS);   // another subtype on that route falls back
+  });
+
+  test('gig.cancelled stays on the board — with a subtype, serialized params, or no subtype at all', () => {
+    expect(push({ route: ROUTE, subtype: 'gig.cancelled', params: { gigId: 'g1' } })).toBe(ROUTE);
+    expect(push({ route: ROUTE, subtype: 'gig.cancelled', params: asString({ gigId: 'g1' }) })).toBe(ROUTE);
+    expect(push({ route: ROUTE, params: { gigId: 'g1' } })).toBe(ROUTE);                   // fails closed: can't tell it from the others
+  });
+
+  test('a non-string subtype is ignored (fails closed)', () => {
+    [42, true, null, {}, ['gig.application.hired']].forEach((subtype) => {
+      expect(push({ route: ROUTE, subtype, params: { gigId: 'g1' } })).toBe(ROUTE);
+    });
+  });
+
+  test('malformed or non-object `params` fall back to the route', () => {
+    ['{not json', '', '"g1"', '[1]', 'null', '42', 7, true, ['g1'], undefined].forEach((params) => {
+      expect(push({ route: ROUTE, subtype: 'gig.application.hired', params })).toBe(ROUTE);
+      expect(push({ route: APPLICANTS, params })).toBe(APPLICANTS);
+    });
+  });
+
+  test('every other route is passed through untouched', () => {
+    expect(push({ route: 'chat', subtype: 'message.new', params: { conversationId: 'c1' } })).toBe('chat');
+    expect(push({ route: 'connections', subtype: 'connection.request' })).toBe('connections');
+    expect(push({ route: 'event-details', subtype: 'event.updated', params: { eventId: 'e1', gigId: 'g1' } })).toBe('event-details');
+    expect(push({ route: '/gigs/g9', params: { gigId: 'g1' } })).toBe('/gigs/g9');         // already a path
+  });
+
+  test('no usable route → undefined (the caller opens the notifications screen)', () => {
+    [undefined, null, {}, { route: '' }, { route: 42 }, { route: null }, { params: { gigId: 'g1' }, subtype: 'gig.application.hired' }]
+      .forEach((data) => expect(push(data)).toBeUndefined());
   });
 });

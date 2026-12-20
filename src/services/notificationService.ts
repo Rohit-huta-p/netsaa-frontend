@@ -2,6 +2,7 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { deepLinkService } from './deepLinkService';
+import { resolvePushTarget } from '@/constants/notificationsTheme';
 
 /**
  * Notification Service
@@ -206,8 +207,14 @@ class NotificationService {
         const route = data?.route as string | undefined;
 
         if (route) {
-            console.log('[NotificationService] Navigating to route:', route);
-            deepLinkService.navigateToRoute(route);
+            // Same tap decision as an in-app card tap: the bare route name
+            // (`gig-details`) lands on the section and drops `gigId`, so gig bells that
+            // should open the gig get the concrete path instead. resolvePushTarget
+            // covers the push specifics (stringified `params`, no `subtype` yet →
+            // gig-details falls back to the board, i.e. fails closed).
+            const target = resolvePushTarget(data) ?? route;
+            console.log('[NotificationService] Navigating to route:', target);
+            deepLinkService.navigateToRoute(target);
         } else {
             console.log('[NotificationService] No route in notification data, navigating to notifications screen');
             deepLinkService.navigateToRoute('/notifications');

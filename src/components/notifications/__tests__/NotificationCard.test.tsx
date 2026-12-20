@@ -164,3 +164,87 @@ test('gig.cancelled keeps its existing link — its gig is hard-deleted, a detai
   fireEvent.press(getByTestId('notif-row'));
   expect(mockNavigate).toHaveBeenCalledWith('gig-details');
 });
+
+/* ── Taps that now open the gig / the owner's applicants ──
+ * Rows are shaped like the factory output (route + params, no entityId — like a
+ * socket-delivered row). Applicant statuses and the follower bell carry the poster
+ * as actor; the owner bell carries the applicant. */
+const OPENS_THE_GIG = [
+  { subtype: 'gig.application.shortlisted', title: 'Application Shortlisted', body: 'Great news! You\'ve been shortlisted for "Kathak lead"' },
+  { subtype: 'gig.application.hired', title: 'Congratulations! You Got the Gig', body: 'You\'ve been hired for "Kathak lead"' },
+  { subtype: 'gig.application.rejected', title: 'Application Update', body: 'Your application for "Kathak lead" was not selected this time' },
+  { subtype: 'gig.posted.by_followed', title: 'New gig posted', body: 'Sangam Festival just posted a gig: "Kathak lead"' },
+];
+const withActor = { actorId: { _id: 'a1', displayName: 'Sangam Festival' } };
+
+describe.each(OPENS_THE_GIG)('tap · $subtype', ({ subtype, title, body }) => {
+  const row = (over: any = {}) => mk({
+    subtype, title, message: body, data: { route: 'gig-details', params: { gigId: 'g1' } }, ...withActor, ...over,
+  });
+
+  test('marks read and opens the gig (not the Gigs board)', () => {
+    const { getByTestId } = render(<NotificationCard notification={row()} />);
+    fireEvent.press(getByTestId('notif-row'));
+    expect(mockMarkAsRead).toHaveBeenCalledWith('n1');
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).toHaveBeenCalledWith('/gigs/g1');
+  });
+
+  test('an already-read row still opens the gig, without marking it read again', () => {
+    const { getByTestId } = render(<NotificationCard notification={row({ isRead: true })} />);
+    fireEvent.press(getByTestId('notif-row'));
+    expect(mockMarkAsRead).not.toHaveBeenCalled();
+    expect(mockNavigate).toHaveBeenCalledWith('/gigs/g1');
+  });
+
+  test('without a gigId it falls back to the section route', () => {
+    const { getByTestId } = render(<NotificationCard notification={row({ data: { route: 'gig-details', params: {} } })} />);
+    fireEvent.press(getByTestId('notif-row'));
+    expect(mockNavigate).toHaveBeenCalledWith('gig-details');
+  });
+});
+
+describe('tap · gig.application.received (the gig owner)', () => {
+  const owner = (over: any = {}) => mk({
+    subtype: 'gig.application.received', title: 'New Gig Application',
+    message: 'Someone applied to your gig "Kathak lead"',
+    actorId: { _id: 'a2', displayName: 'Priya Menon' },
+    data: { route: 'gig-applications', params: { gigId: 'g1', applicationId: 'app7' } },
+    ...over,
+  });
+
+  test('marks read and opens that gig\'s applicants — gigId only, no applicationId', () => {
+    const { getByTestId } = render(<NotificationCard notification={owner()} />);
+    fireEvent.press(getByTestId('notif-row'));
+    expect(mockMarkAsRead).toHaveBeenCalledWith('n1');
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).toHaveBeenCalledWith('/gigs/g1/applicants');
+  });
+
+  test('without a gigId it falls back to the section route', () => {
+    const { getByTestId } = render(<NotificationCard notification={owner({
+      data: { route: 'gig-applications', params: { applicationId: 'app7' } },
+    })} />);
+    fireEvent.press(getByTestId('notif-row'));
+    expect(mockNavigate).toHaveBeenCalledWith('gig-applications');
+  });
+});
+
+test('gig.cancelled stays on the board even with an actor and a safe gigId (its gig no longer exists)', () => {
+  const { getByTestId } = render(<NotificationCard notification={mk({
+    subtype: 'gig.cancelled', title: 'Gig Cancelled', message: 'The gig "Kathak lead" has been cancelled',
+    actorId: { _id: 'a1', displayName: 'Sangam Festival' },
+    data: { route: 'gig-details', params: { gigId: 'g1' } },
+  })} />);
+  fireEvent.press(getByTestId('notif-row'));
+  expect(mockMarkAsRead).toHaveBeenCalledWith('n1');
+  expect(mockNavigate).toHaveBeenCalledTimes(1);
+  expect(mockNavigate).toHaveBeenCalledWith('gig-details');
+});
+
+test('a tap on a row with no route marks it read and navigates nowhere', () => {
+  const { getByTestId } = render(<NotificationCard notification={mk({ subtype: 'gig.application.hired', data: undefined })} />);
+  fireEvent.press(getByTestId('notif-row'));
+  expect(mockMarkAsRead).toHaveBeenCalledWith('n1');
+  expect(mockNavigate).not.toHaveBeenCalled();
+});

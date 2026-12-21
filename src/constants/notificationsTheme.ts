@@ -242,6 +242,12 @@ export function resolveNotifCopy(n: Notification): { title: string; body?: strin
 const OPENS_SPECIFIC_GIG: ReadonlySet<string> = new Set([
   'gig.comment.received', 'gig.comment.reply', 'gig.updated',
 ]);
+// Of those, the ones that land on the gig's DISCUSSION with the new comment in view
+// (a question on your gig / a reply to your comment). `gig.updated` stays on the gig's
+// default tab.
+const OPENS_DISCUSSION: ReadonlySet<string> = new Set([
+  'gig.comment.received', 'gig.comment.reply',
+]);
 const SAFE_ID = /^[A-Za-z0-9_-]+$/; // same charset deepLinkService.SUPPORTED_ROUTES accepts
 
 /** What a tap on this notification should navigate to (the argument for
@@ -253,11 +259,18 @@ const SAFE_ID = /^[A-Za-z0-9_-]+$/; // same charset deepLinkService.SUPPORTED_RO
  *  `gigId` is read from `data.params` — never `entityId`, which socket-delivered
  *  rows don't carry.
  *
- *  We deliberately do NOT append `commentId` or `?tab=discussion`: nothing reads
- *  them yet (GigDetails ignores its `tab` prop; HirerGigHub takes none; the
- *  discussion thread can't scroll to a comment), so the tap lands on the gig
- *  itself. Any other notification — or a missing/unsafe id — falls back to the
- *  server's route verbatim, exactly as before. */
+ *  The two comment subtypes also open the gig's Discussion with the new comment in
+ *  view: `/gigs/<id>?tab=discussion&commentId=<id>`. `params.commentId` is the NEW
+ *  comment (for a reply: the reply itself). Both gig screens consume it — GigDetails
+ *  for the replied-to artist, HirerGigHub for the owner, who is the recipient of
+ *  `gig.comment.received` — by scrolling to and highlighting that comment; one that
+ *  isn't loaded or was removed just leaves the discussion showing. An unusable
+ *  `commentId` still opens the Discussion (`?tab=discussion`). `gig.updated` stays on
+ *  the gig itself. (The query string makes deepLinkService's log-only route
+ *  validator warn; navigation is unaffected.)
+ *
+ *  Any other notification — or a missing/unsafe gigId — falls back to the server's
+ *  route verbatim, exactly as before. */
 export function resolveNotifTarget(n: Pick<Notification, 'subtype' | 'data'>): string | undefined {
   const route = n.data?.route;
   if (!route) return undefined;
@@ -268,7 +281,12 @@ export function resolveNotifTarget(n: Pick<Notification, 'subtype' | 'data'>): s
     typeof gigId === 'string' &&
     SAFE_ID.test(gigId)
   ) {
-    return `/gigs/${gigId}`;
+    const gigPath = `/gigs/${gigId}`;
+    if (!OPENS_DISCUSSION.has(n.subtype)) return gigPath;
+    const commentId = n.data?.params?.commentId;
+    return typeof commentId === 'string' && SAFE_ID.test(commentId)
+      ? `${gigPath}?tab=discussion&commentId=${commentId}`
+      : `${gigPath}?tab=discussion`;
   }
   return route;
 }

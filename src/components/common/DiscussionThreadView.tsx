@@ -9,14 +9,21 @@
 // replies carry parentId = the thread-root comment id, so every reply in a
 // thread groups under the same root. A tiny "Reply" sits on every comment.
 
-import React, { useMemo } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Image, ActivityIndicator } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  View, Text, TextInput, TouchableOpacity, Image, ActivityIndicator, StyleSheet,
+  type LayoutChangeEvent,
+} from 'react-native';
+import Animated, {
+  useSharedValue, useAnimatedStyle, withDelay, withTiming, Easing, ReduceMotion,
+} from 'react-native-reanimated';
 import { Send, CornerUpLeft, X, MessageSquare, ArrowUpRight } from 'lucide-react-native';
 
 const C = {
   well: '#212129', wellb: '#35353F',
   orange: '#FF6B35', orangeTint: '#FFCBB2',
   orangeSoft: 'rgba(255,107,53,0.10)', orangeBorder: 'rgba(255,107,53,0.28)', orange06: 'rgba(255,107,53,0.06)',
+  wash: 'rgba(255,107,53,0.13)',
   t1: '#FFFFFF', t2: '#D4D4D8', t3: '#A1A1AA', t4: '#8B8B99', t5: '#54545C',
   hair: 'rgba(255,255,255,0.08)', avatarBg: '#24242E', producerBg: '#2A1A12',
 };
@@ -77,6 +84,14 @@ interface Props {
    *  hub's top-tab badge carries the new-comment signal instead. Per-row
    *  "Awaiting reply" tags + unanswered-first ordering are unaffected. */
   hideOwnerWaitingNudge?: boolean;
+  /** Deep link (a notification tap) — the comment to bring into view and
+   *  highlight. Replies are found inside their thread. Ignored when it isn't in
+   *  the list or was removed, so the thread simply shows as usual. */
+  focusCommentId?: string;
+  /** Called once with the target's top edge, in px from the top of THIS view, as
+   *  soon as it is laid out. The thread has no scroller of its own (it sits in
+   *  the screen's ScrollView), so the screen adds its own offset and scrolls. */
+  onFocusCommentLayout?: (y: number) => void;
 }
 
 function initials(name?: string) {
@@ -121,6 +136,56 @@ function buildThreads(comments: ThreadComment[], ownerId?: string): Thread[] {
   });
 }
 
+/** Where a deep-linked comment sits in the rendered threads, or null when there is
+ *  nothing to scroll to: not in the list, or removed (a "[deleted]" placeholder
+ *  isn't worth a scroll — the thread just shows). Looks at where the comment
+ *  actually rendered, not at `parentId`: an orphaned reply renders as a root. */
+function locateFocus(
+  threads: Thread[], id?: string,
+): { id: string; rootId: string; isReply: boolean } | null {
+  if (!id) return null;
+  for (const { root, replies } of threads) {
+    if (root._id === id) return root.isDeleted ? null : { id, rootId: root._id, isReply: false };
+    const reply = replies.find((r) => r._id === id);
+    if (reply) return reply.isDeleted ? null : { id, rootId: root._id, isReply: true };
+  }
+  return null;
+}
+
+// Wayfinding wash behind the comment a notification pointed at: it holds long
+// enough to find the comment once the scroll lands, then fades out and stays at
+// 0 (no unmount timer). Opacity-only, so it is safe under reduced motion — and
+// `ReduceMotion.Never` stops Reanimated's system shortcut, which would otherwise
+// skip the hold too and jump straight to "gone".
+const HIGHLIGHT_HOLD_MS = 1600;
+const HIGHLIGHT_FADE_MS = 700;
+const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
+
+function FocusHighlight() {
+  const opacity = useSharedValue(1);
+  useEffect(() => {
+    opacity.set(
+      withDelay(
+        HIGHLIGHT_HOLD_MS,
+        withTiming(0, { duration: HIGHLIGHT_FADE_MS, easing: EASE_OUT, reduceMotion: ReduceMotion.Never }),
+        ReduceMotion.Never,
+      ),
+    );
+  }, [opacity]);
+  const animatedStyle = useAnimatedStyle(() => ({ opacity: opacity.get() }));
+  return <Animated.View testID="comment-focus-highlight" style={[styles.focusWash, animatedStyle]} />;
+}
+
+const styles = StyleSheet.create({
+  // Bleeds past the comment into the page/thread padding; out of flow, so showing
+  // or hiding it never moves anything.
+  focusWash: {
+    position: 'absolute', top: -6, bottom: -6, left: -10, right: -10,
+    borderRadius: 12, borderWidth: 1, borderColor: C.orangeBorder, backgroundColor: C.wash,
+    pointerEvents: 'none',
+  },
+});
+
 function Avatar({ c, size, isProducer }: { c: ThreadComment; size: number; isProducer: boolean }) {
   if (c.authorImageUrl) {
     return (
@@ -146,6 +211,7 @@ function Avatar({ c, size, isProducer }: { c: ThreadComment; size: number; isPro
 
 function Comment({
   c, size, ownerId, onStartReply, onModerate, onOpenProfile, applicantsByUserId, onOpenApplicant,
+  focused, onLayout,
 }: {
   c: ThreadComment; size: number; ownerId?: string;
   onStartReply: (c: ThreadComment) => void;
@@ -153,6 +219,10 @@ function Comment({
   onOpenProfile?: (id: string) => void;
   applicantsByUserId?: ApplicantsByUserId;
   onOpenApplicant?: (applicationId: string) => void;
+  /** This is the deep-linked comment — show the highlight wash behind it. */
+  focused?: boolean;
+  /** Set only on the deep-linked comment: reports its y within its parent. */
+  onLayout?: (e: LayoutChangeEvent) => void;
 }) {
   const isProducer = !!ownerId && String(c.authorId) === String(ownerId);
   // The producer never gets an applicant chip (they're the owner, not an
@@ -163,7 +233,8 @@ function Comment({
     ? { ...APPLICANT_CHIP[applicant.status], applicationId: applicant.applicationId }
     : undefined;
   return (
-    <View>
+    <View testID={`comment-${c._id}`} onLayout={onLayout}>
+      {focused && <FocusHighlight />}
       <TouchableOpacity
         activeOpacity={0.9}
         onLongPress={onModerate ? () => onModerate(c) : undefined}
@@ -226,6 +297,7 @@ export default function DiscussionThreadView({
   applicantsByUserId, onOpenApplicant,
   starterPrompts = ['When are rehearsals?', 'Is travel covered?', 'What should I prepare?'],
   hideOwnerWaitingNudge = false,
+  focusCommentId, onFocusCommentLayout,
 }: Props) {
   // The owner (producer) gets the triage treatment: unanswered questions float
   // up, a "waiting" badge + nudge appear, and each waiting root is tagged.
@@ -244,6 +316,31 @@ export default function DiscussionThreadView({
   }, [built, isOwner]);
   const isEmpty = !loading && comments.length === 0;
   const commentProps = { onStartReply, onModerate, onOpenProfile, applicantsByUserId, onOpenApplicant };
+
+  // ── Deep-link focus ───────────────────────────────────────────────────────
+  // The target's top edge from the top of this view is the sum of onLayout y's down
+  // its path: list → thread → (replies container →) comment. Only the target's own
+  // path carries a handler, so ordinary threads pay nothing. onLayout order isn't
+  // guaranteed, so we report once every piece is in — and only once per target, so
+  // later layout changes (a live comment arriving) never yank the user's scroll.
+  const focus = useMemo(
+    () => (loading ? null : locateFocus(threads, focusCommentId)),
+    [loading, threads, focusCommentId],
+  );
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+  const path = useRef<{ id?: string; list?: number; thread?: number; replies?: number; comment?: number }>({});
+  const reportedFor = useRef<string | null>(null);
+  const trackLayout = (key: 'list' | 'thread' | 'replies' | 'comment') => (e: LayoutChangeEvent) => {
+    if (!focus) return;
+    if (path.current.id !== focus.id) path.current = { id: focus.id };
+    path.current[key] = e.nativeEvent.layout.y;
+    const p = path.current;
+    if (reportedFor.current === focus.id) return;
+    if (p.list == null || p.thread == null || p.comment == null || (focus.isReply && p.replies == null)) return;
+    reportedFor.current = focus.id;
+    setHighlightId(focus.id);
+    onFocusCommentLayout?.(p.list + p.thread + (focus.isReply ? p.replies! : 0) + p.comment);
+  };
 
   return (
     <View>
@@ -292,12 +389,15 @@ export default function DiscussionThreadView({
           </View>
         </View>
       ) : (
-        <View>
+        <View testID="thread-list" onLayout={focus ? trackLayout('list') : undefined}>
           {threads.map(({ root, replies, unanswered }, i) => {
             const awaiting = isOwner && unanswered;
+            const inFocusThread = focus?.rootId === root._id;
             return (
               <View
                 key={root._id}
+                testID={`thread-${root._id}`}
+                onLayout={inFocusThread ? trackLayout('thread') : undefined}
                 style={{ paddingVertical: 16, borderBottomWidth: i === threads.length - 1 ? 0 : 1, borderBottomColor: C.hair }}
               >
                 {awaiting && (
@@ -306,11 +406,23 @@ export default function DiscussionThreadView({
                     <Text style={{ fontFamily: 'Outfit-SemiBold', fontSize: 9, letterSpacing: 0.9, textTransform: 'uppercase', color: C.orange }}>Awaiting reply</Text>
                   </View>
                 )}
-                <Comment c={root} size={28} ownerId={ownerId} {...commentProps} />
+                <Comment
+                  c={root} size={28} ownerId={ownerId} {...commentProps}
+                  focused={highlightId === root._id}
+                  onLayout={focus?.id === root._id ? trackLayout('comment') : undefined}
+                />
                 {replies.length > 0 && (
-                  <View style={{ marginTop: 13, marginLeft: 13, paddingLeft: 15, borderLeftWidth: 1, borderLeftColor: C.hair, gap: 14 }}>
+                  <View
+                    testID={`thread-replies-${root._id}`}
+                    onLayout={inFocusThread && focus?.isReply ? trackLayout('replies') : undefined}
+                    style={{ marginTop: 13, marginLeft: 13, paddingLeft: 15, borderLeftWidth: 1, borderLeftColor: C.hair, gap: 14 }}
+                  >
                     {replies.map((r) => (
-                      <Comment key={r._id} c={r} size={24} ownerId={ownerId} {...commentProps} />
+                      <Comment
+                        key={r._id} c={r} size={24} ownerId={ownerId} {...commentProps}
+                        focused={highlightId === r._id}
+                        onLayout={focus?.id === r._id ? trackLayout('comment') : undefined}
+                      />
                     ))}
                   </View>
                 )}

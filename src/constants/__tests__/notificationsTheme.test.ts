@@ -239,17 +239,34 @@ describe('resolveNotifTarget', () => {
   const tap = (subtype: string, data?: any) => resolveNotifTarget({ subtype, data } as any);
   const ROUTE = 'gig-details';
 
-  test.each(['gig.comment.received', 'gig.comment.reply'])('%s opens the gig — commentId is not appended', (subtype) => {
-    expect(tap(subtype, { route: ROUTE, params: { gigId: 'g1', commentId: 'c9' } })).toBe('/gigs/g1');
+  const COMMENT = ['gig.comment.received', 'gig.comment.reply'];
+
+  test.each(COMMENT)('%s opens the gig on its Discussion, aimed at the new comment', (subtype) => {
+    // params.commentId is the NEW comment — for a reply, the reply itself.
+    expect(tap(subtype, { route: ROUTE, params: { gigId: 'g1', commentId: 'c9' } }))
+      .toBe('/gigs/g1?tab=discussion&commentId=c9');
   });
 
-  test('gig.updated opens the gig', () => {
+  test.each(COMMENT)('%s with a missing or unsafe commentId still opens the Discussion', (subtype) => {
+    // No target to aim at, but the tap was about a comment — land where comments live.
+    // The id is validated, never interpolated raw, so it can't smuggle in other params.
+    [undefined, null, '', 42, '../x', 'a/b', 'a?b', 'a&tab=details', 'c 9'].forEach((commentId) => {
+      expect(tap(subtype, { route: ROUTE, params: { gigId: 'g1', commentId } })).toBe('/gigs/g1?tab=discussion');
+    });
+    expect(tap(subtype, { route: ROUTE, params: { gigId: 'g1' } })).toBe('/gigs/g1?tab=discussion');
+  });
+
+  test('gig.updated opens the gig itself — no tab, no commentId, even if params carries one', () => {
     expect(tap('gig.updated', { route: ROUTE, params: { gigId: 'g1' } })).toBe('/gigs/g1');
+    expect(tap('gig.updated', { route: ROUTE, params: { gigId: 'g1', commentId: 'c9' } })).toBe('/gigs/g1');
   });
 
-  test('falls back to the server route when the gigId is missing or unsafe', () => {
+  test('falls back to the server route when the gigId is missing or unsafe — comment subtypes included', () => {
     [undefined, null, '', 42, '../x', 'a/b', 'a?b', 'g 1'].forEach((gigId) => {
       expect(tap('gig.updated', { route: ROUTE, params: { gigId } })).toBe(ROUTE);
+      COMMENT.forEach((subtype) => {
+        expect(tap(subtype, { route: ROUTE, params: { gigId, commentId: 'c9' } })).toBe(ROUTE);
+      });
     });
     expect(tap('gig.comment.reply', { route: ROUTE })).toBe(ROUTE);   // no params at all
   });
@@ -257,6 +274,10 @@ describe('resolveNotifTarget', () => {
   test('only acts on the gig-details route name', () => {
     expect(tap('gig.updated', { route: '/gigs/g9', params: { gigId: 'g1' } })).toBe('/gigs/g9');
     expect(tap('gig.updated', { route: 'gig-applications', params: { gigId: 'g1' } })).toBe('gig-applications');
+    COMMENT.forEach((subtype) => {
+      expect(tap(subtype, { route: '/gigs/g9', params: { gigId: 'g1', commentId: 'c9' } })).toBe('/gigs/g9');
+      expect(tap(subtype, { route: 'gig-applications', params: { gigId: 'g1', commentId: 'c9' } })).toBe('gig-applications');
+    });
   });
 
   test('every other gig-details subtype is unchanged — incl. gig.cancelled, whose gig is hard-deleted', () => {
@@ -265,6 +286,8 @@ describe('resolveNotifTarget', () => {
       'gig.application.rejected', 'gig.posted.by_followed',
     ].forEach((subtype) => {
       expect(tap(subtype, { route: ROUTE, params: { gigId: 'g1' } })).toBe(ROUTE);
+      // …even if a commentId happens to ride along: only the two comment bells open Discussion.
+      expect(tap(subtype, { route: ROUTE, params: { gigId: 'g1', commentId: 'c9' } })).toBe(ROUTE);
     });
   });
 

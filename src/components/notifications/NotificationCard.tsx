@@ -52,7 +52,8 @@ export const NotificationCard: React.FC<NotificationCardProps> = ({ notification
     const handlePress = () => {
         if (unread) markAsRead(notification._id);
         // Usually just `data.route`; for the gig discussion/edit subtypes it's the
-        // concrete /gigs/<id> (see resolveNotifTarget for why and what's left out).
+        // concrete /gigs/<id> — comment bells add ?tab=discussion&commentId=<id> so
+        // the gig opens on that comment (see resolveNotifTarget).
         const target = resolveNotifTarget(notification);
         if (target) deepLinkService.navigateToRoute(target);
     };

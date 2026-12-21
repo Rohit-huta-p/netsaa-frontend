@@ -21,7 +21,7 @@ class DeepLinkService {
         /^\/conversations\/[a-zA-Z0-9_-]+$/,           // /conversations/:id
         /^\/(app)\/conversations\/[a-zA-Z0-9_-]+$/,   // /(app)/conversations/:id
         /^\/gigs\/[a-zA-Z0-9_-]+$/,                    // /gigs/:id
-        /^\/gigs\/[a-zA-Z0-9_-]+\/applicants$/,        // /gigs/:id/applicants (owner's full applicant list — "gig-applications" bell)
+        /^\/gigs\/[a-zA-Z0-9_-]+\/applicants(\?focus=[a-zA-Z0-9_-]+)?$/,  // /gigs/:id/applicants[?focus=:applicationId] (owner's applicant list — "gig-applications" bell)
         /^\/(app)\/gigs\/[a-zA-Z0-9_-]+$/,            // /(app)/gigs/:id
         /^\/gigs$/,                                     // /gigs
         /^\/(app)\/gigs$/,                             // /(app)/gigs

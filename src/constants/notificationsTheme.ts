@@ -275,28 +275,29 @@ const OPENS_APPLICANTS: ReadonlySet<string> = new Set(['gig.application.received
  *  (NOTIFICATIONS_CROSS_SESSION.md §6). For the cases below we hand it the concrete
  *  path instead:
  *   • `gig-details` + an allow-listed subtype → `/gigs/<id>` (see OPENS_SPECIFIC_GIG).
- *   • `gig-applications` → `/gigs/<id>/applicants` (GigApplicantsAllScreen): the gig
- *     owner's uncapped applicant list, newest first, "applied" stage; a non-owner is
- *     redirected to the gig. A judgment call against the owner hub (`/gigs/<id>`, which
- *     every other "see this gig's applicants" entry uses): this list stays newest-first
- *     and uncapped if applicant ratings are ever populated, whereas the hub defaults to
- *     a rating sort over a 5-card preview. TODAY every application is unrated (the JWT
- *     carries no rating and nothing writes averageRating), so the hub is newest-first
- *     too — and would also name the gig and have no city pre-filter. Switching is one
- *     string. Known limits of this screen: it pre-selects the venue city (skipped only
- *     when it gets `?q=`), so an applicant from elsewhere sits behind that default
- *     chip; its header doesn't name the gig; neither screen can focus one applicant.
- *     Allow-listed like `gig-details` (OPENS_APPLICANTS), except that
- *     a payload with no subtype at all is accepted on the route name: its only
- *     emitter is `gig.application.received` → the gig's owner, so the owner's push
- *     tap works while push `data` carries no subtype. Any OTHER subtype on this
- *     route falls back.
- *  Fails closed: a missing/unsafe id, a non-listed subtype, or any other route falls
- *  back to the server's route verbatim. The subtype matters because `gig.cancelled`
- *  shares route `gig-details` + a `gigId` with the bells that do open the gig.
- *  `applicationId` is never used — the applicants screen can't focus one row.
- *  `gigId` is read from `data.params` — never `entityId`, which socket-delivered
- *  rows don't carry.
+ *   • `gig-applications` → `/gigs/<id>/applicants?focus=<applicationId>`
+ *     (GigApplicantsAllScreen): the gig owner's uncapped applicant list, newest
+ *     first, "applied" stage, with the just-applied artist's card scrolled to and
+ *     their profile opened (the user's chosen behaviour for this bell). A non-owner
+ *     is redirected to the gig. `focus` carries `data.params.applicationId` (the
+ *     GigApplication `_id`); when it's missing or unsafe we fall back to the plain
+ *     `/gigs/<id>/applicants`, and the screen just lands on the list. The screen
+ *     skips its venue-city pre-filter whenever `focus` is set, so an out-of-city
+ *     applicant isn't filtered out before it can be focused. This list was chosen
+ *     over the owner hub (`/gigs/<id>`, which every other "see this gig's applicants"
+ *     entry uses) because it stays newest-first and uncapped; the hub defaults to a
+ *     rating sort over a 5-card preview (moot today — every application is unrated,
+ *     since the JWT carries no rating and nothing writes averageRating — but true the
+ *     moment ratings land). Allow-listed like `gig-details` (OPENS_APPLICANTS), except
+ *     that a payload with no subtype at all is accepted on the route name: its only
+ *     emitter is `gig.application.received` → the gig's owner, so the owner's push tap
+ *     works while push `data` carries no subtype. Any OTHER subtype on this route
+ *     falls back.
+ *  Fails closed: a missing/unsafe gigId, a non-listed subtype, or any other route
+ *  falls back to the server's route verbatim. The subtype matters because
+ *  `gig.cancelled` shares route `gig-details` + a `gigId` with the bells that do open
+ *  the gig. `gigId`/`applicationId` are read from `data.params` — never `entityId`,
+ *  which socket-delivered rows don't carry.
  *
  *  The two comment subtypes also open the gig's Discussion with the new comment in
  *  view: `/gigs/<id>?tab=discussion&commentId=<id>`. `params.commentId` is the NEW
@@ -320,7 +321,11 @@ export function resolveNotifTarget(n: Pick<Notification, 'subtype' | 'data'>): s
     typeof gigId === 'string' &&
     SAFE_ID.test(gigId)
   ) {
-    return `/gigs/${gigId}/applicants`;
+    // Focus the exact applicant when the bell carries their id; otherwise just the list.
+    const applicationId = n.data?.params?.applicationId;
+    return typeof applicationId === 'string' && SAFE_ID.test(applicationId)
+      ? `/gigs/${gigId}/applicants?focus=${applicationId}`
+      : `/gigs/${gigId}/applicants`;
   }
   if (
     route === 'gig-details' &&

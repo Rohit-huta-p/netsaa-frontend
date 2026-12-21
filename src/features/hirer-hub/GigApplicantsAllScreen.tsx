@@ -45,10 +45,11 @@ const EMPTY_LABEL: Record<HubStage, string> = {
     hired: 'No one hired yet.',
 };
 
-export function GigApplicantsAllScreen({ gigId, initialStage = 'applied', initialName = '' }: { gigId: string; initialStage?: HubStage; initialName?: string }) {
+export function GigApplicantsAllScreen({ gigId, initialStage = 'applied', initialName = '', focusApplicationId = '' }: { gigId: string; initialStage?: HubStage; initialName?: string; focusApplicationId?: string }) {
     const router = useRouter();
     const insets = useSafeAreaInsets();
     const data = useGigHubData(gigId);
+    const listRef = useRef<FlatList<any>>(null);
 
     const [activeStage, setActiveStage] = useState<HubStage>(initialStage);
     // Seed the name filter from an incoming hub search (?q), so See-all opens on
@@ -65,6 +66,14 @@ export function GigApplicantsAllScreen({ gigId, initialStage = 'applied', initia
     // Reversible Pass (mirrors HubApplicantsSection): keep a passed card visible
     // + dimmed with Undo for the session.
     const [passedById, setPassedById] = useState<Record<string, any>>({});
+
+    // ?focus deep-link (owner's "someone applied" bell): scroll to the applicant
+    // and open their profile, once. `focusDoneRef` latches it so a refetch/rerender
+    // never re-pops the modal; `focusSettled` flips once the mount refetch resolves,
+    // so we only "give up" (land on the list) after the freshest list has arrived.
+    const focusDoneRef = useRef(false);
+    const focusRefetchStartedRef = useRef(false);
+    const [focusSettled, setFocusSettled] = useState(false);
 
     const switchStage = useCallback((s: HubStage) => {
         setActiveStage(s);
@@ -101,10 +110,12 @@ export function GigApplicantsAllScreen({ gigId, initialStage = 'applied', initia
     // default). Guarded: seeds at most once, only if the normalized venue city
     // actually occurs in the pool — so a deep-link open never lands empty, and a
     // user who clears it (or Clear all) keeps it cleared.
-    // When arriving with an incoming name query (?q from the hub), skip the
-    // venue-city auto-select — honour the search as-is, since name ∩ city would
-    // silently hide matches from other cities.
-    const seededRef = useRef<boolean>(!!initialName);
+    // Skip the venue-city auto-select when arriving with an incoming name query
+    // (?q from the hub) OR a ?focus applicant (the "someone applied" bell): name ∩
+    // city — or city alone — would silently hide an out-of-town match, and for
+    // focus that means the targeted applicant could be filtered out before we reach
+    // them. Honour the deep-link as-is in both cases.
+    const seededRef = useRef<boolean>(!!initialName || !!focusApplicationId);
     useEffect(() => {
         if (seededRef.current || !data.gig) return;
         const vk = normalizeCityKey(venueCity);
@@ -137,6 +148,40 @@ export function GigApplicantsAllScreen({ gigId, initialStage = 'applied', initia
 
     // Tap a card → profile modal over the FULL filtered stage list (swipe through).
     const onTapRow = (id: string) => actions.openProfileModal(displayed, id);
+
+    // ?focus — step 1: pull the freshest applications ONCE on arrival. The list
+    // query is cached for 5 min, so a recent hub visit would serve a snapshot that
+    // predates this just-applied artist (the very event that rang the bell) and we
+    // could never find them. `focusSettled` then lets the focus effect give up
+    // honestly if they're still absent after the refresh.
+    useEffect(() => {
+        if (!focusApplicationId) return;
+        let cancelled = false;
+        Promise.resolve(data.refetch?.()).finally(() => { if (!cancelled) setFocusSettled(true); });
+        return () => { cancelled = true; };
+        // data.refetch refetches by query key; capturing the first instance is fine.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [focusApplicationId]);
+
+    // ?focus — step 2: once the applicant is in the active (applied) list, scroll to
+    // their card and open their profile, exactly once. Page them into the window
+    // first if they're past the current slice. If they never show up (withdrawn,
+    // already moved out of 'applied', or truly absent) we give up after the refresh
+    // settles and simply land on the list — no scroll, no modal, no crash.
+    useEffect(() => {
+        if (!focusApplicationId || focusDoneRef.current) return;
+        const idx = active.findIndex((a: any) => a._id === focusApplicationId);
+        if (idx < 0) {
+            if (focusSettled && !data.isLoading && !data.isRefetching) focusDoneRef.current = true;
+            return;
+        }
+        if (idx >= visibleCount) { setVisibleCount((c) => Math.max(c, idx + PAGE)); return; }
+        focusDoneRef.current = true;
+        try {
+            listRef.current?.scrollToIndex({ index: idx, animated: true, viewPosition: 0.2 });
+        } catch { /* not measured yet — onScrollToIndexFailed retries */ }
+        actions.openProfileModal(displayed, focusApplicationId);
+    }, [focusApplicationId, active, displayed, visibleCount, focusSettled, data.isLoading, data.isRefetching, actions.openProfileModal]);
 
     if (data.isLoading) {
         return (
@@ -250,9 +295,17 @@ export function GigApplicantsAllScreen({ gigId, initialStage = 'applied', initia
                 </ScrollView>
             ) : (
                 <FlatList
+                    ref={listRef}
                     data={visible}
                     keyExtractor={(a) => a._id}
                     ListHeaderComponent={header}
+                    // Rows are variable-height, so a focus scroll to an unmeasured
+                    // index can miss; wait a beat and retry once, then give up quietly.
+                    onScrollToIndexFailed={(info) => {
+                        setTimeout(() => {
+                            try { listRef.current?.scrollToIndex({ index: info.index, animated: true, viewPosition: 0.2 }); } catch { /* give up */ }
+                        }, 250);
+                    }}
                     renderItem={({ item }) => (
                         <View style={{ paddingHorizontal: 24 }}>
                             <HubApplicantRow

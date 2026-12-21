@@ -75,14 +75,16 @@ describe('push tap → deep link', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/gigs/g1');
   });
 
-  test('the owner bell opens that gig\'s applicants — with or without a subtype', async () => {
+  test('the owner bell opens that gig\'s applicants, focused — with or without a subtype', async () => {
     const onTap = await boot();
     const params = { gigId: 'g1', applicationId: 'a1' };
     onTap(tapped({ route: 'gig-applications', params, subtype: 'gig.application.received' }));
     onTap(tapped({ route: 'gig-applications', params }));                        // today's push payload: no subtype
     onTap(tapped({ route: 'gig-applications', params: JSON.stringify(params) }));
+    onTap(tapped({ route: 'gig-applications', params: { gigId: 'g1' } }));       // no applicationId → plain list
     expect(mockNavigate.mock.calls).toEqual([
-      ['/gigs/g1/applicants'], ['/gigs/g1/applicants'], ['/gigs/g1/applicants'],
+      ['/gigs/g1/applicants?focus=a1'], ['/gigs/g1/applicants?focus=a1'], ['/gigs/g1/applicants?focus=a1'],
+      ['/gigs/g1/applicants'],
     ]);
   });
 

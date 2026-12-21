@@ -213,11 +213,19 @@ describe('tap · gig.application.received (the gig owner)', () => {
     ...over,
   });
 
-  test('marks read and opens that gig\'s applicants — gigId only, no applicationId', () => {
+  test('marks read and opens that gig\'s applicants, focused on the applicant', () => {
     const { getByTestId } = render(<NotificationCard notification={owner()} />);
     fireEvent.press(getByTestId('notif-row'));
     expect(mockMarkAsRead).toHaveBeenCalledWith('n1');
     expect(mockNavigate).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).toHaveBeenCalledWith('/gigs/g1/applicants?focus=app7');
+  });
+
+  test('an unsafe applicationId drops ?focus but still opens the list', () => {
+    const { getByTestId } = render(<NotificationCard notification={owner({
+      data: { route: 'gig-applications', params: { gigId: 'g1', applicationId: 'app7&stage=hired' } },
+    })} />);
+    fireEvent.press(getByTestId('notif-row'));
     expect(mockNavigate).toHaveBeenCalledWith('/gigs/g1/applicants');
   });
 

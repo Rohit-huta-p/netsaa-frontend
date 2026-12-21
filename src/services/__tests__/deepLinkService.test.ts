@@ -44,6 +44,12 @@ describe('navigateToRoute — concrete paths', () => {
     expect(warnedUnrecognised()).toBe(false);
   });
 
+  test('/gigs/<id>/applicants?focus=<applicationId> (the focused owner bell) is pushed as-is and recognised', () => {
+    deepLinkService.navigateToRoute('/gigs/g1/applicants?focus=app7');
+    expect(mockPush).toHaveBeenCalledWith('/gigs/g1/applicants?focus=app7');
+    expect(warnedUnrecognised()).toBe(false);
+  });
+
   test('control: an unknown sub-path still navigates, but is flagged as unrecognised', () => {
     deepLinkService.navigateToRoute('/gigs/g1/unknown');
     expect(mockPush).toHaveBeenCalledWith('/gigs/g1/unknown');

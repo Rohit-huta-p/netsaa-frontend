@@ -314,16 +314,27 @@ describe('resolveNotifTarget — applicant, follower and owner bells', () => {
     ['gig.application.hired', '/gigs/g1', detail],
     ['gig.application.rejected', '/gigs/g1', detail],
     ['gig.posted.by_followed', '/gigs/g1', detail],              // → a follower: the gig itself
-    ['gig.application.received', '/gigs/g1/applicants', owner],  // → the gig's owner: that gig's applicants
+    // → the gig's owner: that gig's applicants, focused on the applicant who just applied
+    ['gig.application.received', '/gigs/g1/applicants?focus=a7', owner],
     // → the board: the gig is HARD-DELETED (deleteGig) before this bell fires, so a detail link 404s into "Oops!"
     ['gig.cancelled', ROUTE, detail],
   ])('%s → %s', (subtype, expected, data) => {
     expect(tap(subtype, data)).toBe(expected);
   });
 
-  test('only the gigId is used — applicationId is never appended', () => {
-    expect(tap('gig.application.received', owner)).toBe('/gigs/g1/applicants');
+  test('applicationId focuses the applicant on the owner route, and is ignored everywhere else', () => {
+    // owner route: appended as ?focus=
+    expect(tap('gig.application.received', owner)).toBe('/gigs/g1/applicants?focus=a7');
+    // gig-details route: applicationId is not part of that path
     expect(tap('gig.application.hired', { route: ROUTE, params: { gigId: 'g1', applicationId: 'a7' } })).toBe('/gigs/g1');
+  });
+
+  test('a missing or unsafe applicationId drops ?focus and lands on the plain list', () => {
+    expect(tap('gig.application.received', { route: APPLICANTS, params: { gigId: 'g1' } })).toBe('/gigs/g1/applicants');
+    [undefined, null, '', 42, '../x', 'a/b', 'a?b', 'a&stage=hired', 'a 7', {}, ['a7']].forEach((applicationId) => {
+      expect(tap('gig.application.received', { route: APPLICANTS, params: { gigId: 'g1', applicationId } }))
+        .toBe('/gigs/g1/applicants');
+    });
   });
 
   test('falls back to the server route when the gigId is missing or unsafe — both rules', () => {
@@ -344,11 +355,11 @@ describe('resolveNotifTarget — applicant, follower and owner bells', () => {
   });
 
   test('gig-applications opens the applicants for gig.application.received or for NO subtype; any other subtype falls back', () => {
-    expect(tap('gig.application.received', owner)).toBe('/gigs/g1/applicants');
-    expect(tap('', owner)).toBe('/gigs/g1/applicants');          // an absent subtype (push): one emitter owns this route
-    expect(tap(undefined, owner)).toBe('/gigs/g1/applicants');
+    expect(tap('gig.application.received', owner)).toBe('/gigs/g1/applicants?focus=a7');
+    expect(tap('', owner)).toBe('/gigs/g1/applicants?focus=a7');          // an absent subtype (push): one emitter owns this route
+    expect(tap(undefined, owner)).toBe('/gigs/g1/applicants?focus=a7');
     ['gig.updated', 'gig.cancelled', 'gig.application.hired', 'constructor', '__proto__'].forEach((subtype) => {
-      expect(tap(subtype, owner)).toBe(APPLICANTS);
+      expect(tap(subtype, owner)).toBe(APPLICANTS);                       // falls back whole: no path, so no ?focus either
     });
   });
 
@@ -392,11 +403,14 @@ describe('resolvePushTarget — the push-tap adapter', () => {
     expect(push({ route: ROUTE, subtype, notificationId: 'n1', params: asString({ gigId: 'g1' }) })).toBe('/gigs/g1');
   });
 
-  test('the owner bell opens that gig\'s applicants — with a subtype, with none, and with serialized params', () => {
+  test('the owner bell opens that gig\'s applicants, focused — with a subtype, with none, and with serialized params', () => {
     const params = { gigId: 'g1', applicationId: 'a7' };
-    expect(push({ route: APPLICANTS, subtype: 'gig.application.received', params })).toBe('/gigs/g1/applicants');
-    expect(push({ route: APPLICANTS, params })).toBe('/gigs/g1/applicants');                // today's payload: no subtype
-    expect(push({ route: APPLICANTS, params: asString(params) })).toBe('/gigs/g1/applicants');
+    expect(push({ route: APPLICANTS, subtype: 'gig.application.received', params })).toBe('/gigs/g1/applicants?focus=a7');
+    expect(push({ route: APPLICANTS, params })).toBe('/gigs/g1/applicants?focus=a7');                // today's payload: no subtype
+    expect(push({ route: APPLICANTS, params: asString(params) })).toBe('/gigs/g1/applicants?focus=a7');
+    // a missing/unsafe applicationId drops ?focus but still opens the list
+    expect(push({ route: APPLICANTS, params: { gigId: 'g1' } })).toBe('/gigs/g1/applicants');
+    expect(push({ route: APPLICANTS, params: asString({ gigId: 'g1', applicationId: 'a&x' }) })).toBe('/gigs/g1/applicants');
     expect(push({ route: APPLICANTS, subtype: 'gig.updated', params })).toBe(APPLICANTS);   // another subtype on that route falls back
   });
 

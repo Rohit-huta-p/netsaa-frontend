@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, fireEvent } from '@testing-library/react-native';
+import { render, fireEvent, act } from '@testing-library/react-native';
 
 // Many applied applicants (stable order: equal rating + equal appliedAt → input
 // order preserved) so the screen's stage tabs, count header and list render.
@@ -108,6 +108,39 @@ describe('GigApplicantsAllScreen', () => {
         fireEvent.press(getByLabelText('Clear filters, keep name'));
         expect(getByText('Rajesh Delhi')).toBeTruthy();
         expect(queryByText('Artist 0')).toBeNull(); // name still filters
+    });
+
+    // ---- ?focus (owner's "someone applied" bell) — the venue-city SKIP ------
+    // The headline correctness point: with ?focus the screen must NOT pre-select
+    // the venue city, or an out-of-town applicant is filtered out before the bell
+    // can reach them. Asserted on the SETTLED list (after the seed effect), so it
+    // is immune to the mount-time effect-ordering race.
+
+    it('focus skips the venue-city pre-select → the out-of-town applicant stays and no Pune chip', async () => {
+        mockData.appliedApplicants = [
+            ...makeApps(5), // Pune (would seed the city default without focus)
+            { _id: 'focus1', status: 'applied', appliedAt: '2026-10-01T10:00:00Z', artistId: 'um', artistSnapshot: { displayName: 'Mumbai Maya', primaryCity: 'Mumbai', specialities: ['Theatre'] } },
+        ];
+        const { getByText, queryByLabelText } = render(
+            <GigApplicantsAllScreen gigId="g1" initialStage="applied" focusApplicationId="focus1" />,
+        );
+        await act(async () => {}); // flush the mount refetch's settle (focus path)
+        expect(getByText('Mumbai Maya')).toBeTruthy();                 // not filtered out
+        expect(getByText('Artist 0')).toBeTruthy();                    // locals still there too
+        expect(queryByLabelText('Remove filter Mumbai')).toBeNull();   // nothing was auto-seeded
+        expect(queryByLabelText('Remove filter Pune')).toBeNull();     // the venue-city default was skipped
+    });
+
+    it('WITHOUT focus the same out-of-town applicant is filtered out by the venue-city default', () => {
+        mockData.appliedApplicants = [
+            ...makeApps(5), // Pune
+            { _id: 'focus1', status: 'applied', appliedAt: '2026-10-01T10:00:00Z', artistId: 'um', artistSnapshot: { displayName: 'Mumbai Maya', primaryCity: 'Mumbai', specialities: ['Theatre'] } },
+        ];
+        const { queryByText, getByLabelText } = render(
+            <GigApplicantsAllScreen gigId="g1" initialStage="applied" />,
+        );
+        expect(getByLabelText('Remove filter Pune')).toBeTruthy();     // venue-city default seeded
+        expect(queryByText('Mumbai Maya')).toBeNull();                 // → the out-of-towner is hidden
     });
 
     it('a passed card survives a filter change (PR #188 Undo-regression guard)', () => {

@@ -72,7 +72,6 @@ export function GigApplicantsAllScreen({ gigId, initialStage = 'applied', initia
     // never re-pops the modal; `focusSettled` flips once the mount refetch resolves,
     // so we only "give up" (land on the list) after the freshest list has arrived.
     const focusDoneRef = useRef(false);
-    const focusRefetchStartedRef = useRef(false);
     const [focusSettled, setFocusSettled] = useState(false);
 
     const switchStage = useCallback((s: HubStage) => {

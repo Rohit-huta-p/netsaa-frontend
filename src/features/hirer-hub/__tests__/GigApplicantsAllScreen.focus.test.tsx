@@ -103,3 +103,30 @@ test('a focused applicant who never appears (withdrawn / already moved stage) is
   await act(async () => {}); // let the refetch settle and the give-up latch
   expect(mockOpenProfile).not.toHaveBeenCalled();
 });
+
+test('onScrollToIndexFailed retries are capped — it cannot loop on an unmeasured row', async () => {
+  // RN calls onScrollToIndexFailed WITHOUT scrolling when the target row isn't
+  // measured yet (it doesn't throw), so an unbounded retry would re-fire forever.
+  // Fire it repeatedly and assert the nudge stops after the 3rd call.
+  const { FlatList } = require('react-native');
+  resetHub([PUNE, FOCUS]);
+  const { UNSAFE_getByType } = render(<GigApplicantsAllScreen gigId="g1" focusApplicationId="focus1" />);
+  await act(async () => {});
+
+  const list: any = UNSAFE_getByType(FlatList).instance;
+  // Stub the imperative scroll methods so the handler counts without touching a
+  // null native ref, and so the deferred scrollToIndex retry is a no-op here.
+  list.scrollToOffset = jest.fn();
+  list.scrollToIndex = jest.fn();
+  const onFail = UNSAFE_getByType(FlatList).props.onScrollToIndexFailed as (i: any) => void;
+  const info = { index: 40, averageItemLength: 100, highestMeasuredFrameIndex: 5 };
+
+  // Fire it well past the cap, then fire it again: the nudge must STOP (converge),
+  // never re-fire forever, and stay within the cap. (The mount scroll may already
+  // have used one retry, so assert convergence + bound, not an exact count.)
+  for (let i = 0; i < 10; i++) onFail(info);
+  const settled = list.scrollToOffset.mock.calls.length;
+  for (let i = 0; i < 5; i++) onFail(info);
+  expect(list.scrollToOffset).toHaveBeenCalledTimes(settled); // no further nudges → it stopped
+  expect(settled).toBeLessThanOrEqual(3);                      // and never exceeded the cap
+});

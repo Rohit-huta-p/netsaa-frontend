@@ -50,6 +50,7 @@ export function GigApplicantsAllScreen({ gigId, initialStage = 'applied', initia
     const insets = useSafeAreaInsets();
     const data = useGigHubData(gigId);
     const listRef = useRef<FlatList<any>>(null);
+    const scrollRetriesRef = useRef(0);
 
     const [activeStage, setActiveStage] = useState<HubStage>(initialStage);
     // Seed the name filter from an incoming hub search (?q), so See-all opens on
@@ -298,12 +299,24 @@ export function GigApplicantsAllScreen({ gigId, initialStage = 'applied', initia
                     data={visible}
                     keyExtractor={(a) => a._id}
                     ListHeaderComponent={header}
-                    // Rows are variable-height, so a focus scroll to an unmeasured
-                    // index can miss; wait a beat and retry once, then give up quietly.
+                    // Rows are variable-height, so a focus scroll to a row FlatList
+                    // hasn't measured yet fails. RN calls this WITHOUT scrolling (it
+                    // doesn't throw), so a bare scrollToIndex retry would re-fail and
+                    // re-fire here indefinitely. Nudge the list toward the row with an
+                    // estimated offset (which renders those rows), then retry — capped,
+                    // so it can never loop. The modal is already open, so giving up on
+                    // the scroll is harmless. (The focus flow is one-shot per mount, so
+                    // scrollRetriesRef never needs resetting.)
                     onScrollToIndexFailed={(info) => {
+                        if (scrollRetriesRef.current >= 3) return;
+                        scrollRetriesRef.current += 1;
+                        listRef.current?.scrollToOffset({
+                            offset: info.averageItemLength * info.index,
+                            animated: true,
+                        });
                         setTimeout(() => {
-                            try { listRef.current?.scrollToIndex({ index: info.index, animated: true, viewPosition: 0.2 }); } catch { /* give up */ }
-                        }, 250);
+                            try { listRef.current?.scrollToIndex({ index: info.index, animated: true, viewPosition: 0.2 }); } catch { /* capped by the guard above */ }
+                        }, 120);
                     }}
                     renderItem={({ item }) => (
                         <View style={{ paddingHorizontal: 24 }}>

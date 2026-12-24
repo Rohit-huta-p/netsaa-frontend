@@ -234,13 +234,23 @@ export function resolveNotifCopy(n: Notification): { title: string; body?: strin
 
 /* ── tap target ── */
 
-// Subtypes whose tap opens the SPECIFIC gig (`data.params.gigId`) rather than the
-// legacy section-level link. Deliberately an allow-list: every other
-// `gig-details` notification keeps today's behaviour. Widen it one subtype at a
-// time — but NOT `gig.cancelled`: its gig is hard-deleted (deleteGig) before the
-// bell fires, so a detail link would 404 on the "Oops!" screen.
+// Subtypes whose `gig-details` tap opens the SPECIFIC gig (`data.params.gigId`)
+// rather than the legacy section-level link. Deliberately an allow-list: every
+// other `gig-details` notification keeps today's behaviour.
+//   • gig.application.shortlisted/hired/rejected → the applicant. `GET /gigs/:id`
+//     has no role/status gate and `[id].tsx` hands a non-owner `GigDetails`, so the
+//     gig opens whatever its status (closed/expired/paused included).
+//   • gig.posted.by_followed → a follower. Followers are NOT role-filtered, so a
+//     creative lead following a creative lead gets this bell too; they can't apply
+//     (`canApply` 403s; GigApplyModal shows it as an Alert, which is a no-op on
+//     react-native-web, so silent there) but the board they'd otherwise land on
+//     doesn't contain the gig either — the detail is still the better landing.
+// NOT `gig.cancelled`: its gig is hard-deleted (deleteGig) before the bell fires,
+// so a detail link would 404 on the "Oops!" screen — the board is the right landing.
 const OPENS_SPECIFIC_GIG: ReadonlySet<string> = new Set([
   'gig.comment.received', 'gig.comment.reply', 'gig.updated',
+  'gig.application.shortlisted', 'gig.application.hired', 'gig.application.rejected',
+  'gig.posted.by_followed',
 ]);
 // Of those, the ones that land on the gig's DISCUSSION with the new comment in view
 // (a question on your gig / a reply to your comment). `gig.updated` stays on the gig's
@@ -249,15 +259,45 @@ const OPENS_DISCUSSION: ReadonlySet<string> = new Set([
   'gig.comment.received', 'gig.comment.reply',
 ]);
 const SAFE_ID = /^[A-Za-z0-9_-]+$/; // same charset deepLinkService.SUPPORTED_ROUTES accepts
+// Subtypes whose `gig-applications` tap opens that gig's applicants — the gig OWNER's
+// "someone applied" bell. A payload with NO subtype (push today) is accepted on the
+// route name alone: `gig.application.received` is the route's only emitter, so there
+// is nothing to confuse it with (unlike `gig-details`, which `gig.cancelled` shares).
+const OPENS_APPLICANTS: ReadonlySet<string> = new Set(['gig.application.received']);
 
 /** What a tap on this notification should navigate to (the argument for
  *  `deepLinkService.navigateToRoute`), or undefined when it carries no route.
+ *  The one decision for every tap: in-app rows call it directly, push taps reach it
+ *  through `resolvePushTarget`.
  *
- *  `navigateToRoute` has no params channel: its ROUTE_MAP sends `gig-details` to
- *  the Gigs board and drops `gigId` (NOTIFICATIONS_CROSS_SESSION.md §6). For the
- *  allow-listed subtypes we hand it the concrete `/gigs/<id>` path instead.
- *  `gigId` is read from `data.params` — never `entityId`, which socket-delivered
- *  rows don't carry.
+ *  `navigateToRoute` has no params channel: its ROUTE_MAP sends `gig-details` and
+ *  `gig-applications` to the Gigs board and drops `gigId`
+ *  (NOTIFICATIONS_CROSS_SESSION.md §6). For the cases below we hand it the concrete
+ *  path instead:
+ *   • `gig-details` + an allow-listed subtype → `/gigs/<id>` (see OPENS_SPECIFIC_GIG).
+ *   • `gig-applications` → `/gigs/<id>/applicants?focus=<applicationId>`
+ *     (GigApplicantsAllScreen): the gig owner's uncapped applicant list, newest
+ *     first, "applied" stage, with the just-applied artist's card scrolled to and
+ *     their profile opened (the user's chosen behaviour for this bell). A non-owner
+ *     is redirected to the gig. `focus` carries `data.params.applicationId` (the
+ *     GigApplication `_id`); when it's missing or unsafe we fall back to the plain
+ *     `/gigs/<id>/applicants`, and the screen just lands on the list. The screen
+ *     skips its venue-city pre-filter whenever `focus` is set, so an out-of-city
+ *     applicant isn't filtered out before it can be focused. This list was chosen
+ *     over the owner hub (`/gigs/<id>`, which every other "see this gig's applicants"
+ *     entry uses) because it stays newest-first and uncapped; the hub defaults to a
+ *     rating sort over a 5-card preview (moot today — every application is unrated,
+ *     since the JWT carries no rating and nothing writes averageRating — but true the
+ *     moment ratings land). Allow-listed like `gig-details` (OPENS_APPLICANTS), except
+ *     that a payload with no subtype at all is accepted on the route name: its only
+ *     emitter is `gig.application.received` → the gig's owner, so the owner's push tap
+ *     works while push `data` carries no subtype. Any OTHER subtype on this route
+ *     falls back.
+ *  Fails closed: a missing/unsafe gigId, a non-listed subtype, or any other route
+ *  falls back to the server's route verbatim. The subtype matters because
+ *  `gig.cancelled` shares route `gig-details` + a `gigId` with the bells that do open
+ *  the gig. `gigId`/`applicationId` are read from `data.params` — never `entityId`,
+ *  which socket-delivered rows don't carry.
  *
  *  The two comment subtypes also open the gig's Discussion with the new comment in
  *  view: `/gigs/<id>?tab=discussion&commentId=<id>`. `params.commentId` is the NEW
@@ -276,6 +316,18 @@ export function resolveNotifTarget(n: Pick<Notification, 'subtype' | 'data'>): s
   if (!route) return undefined;
   const gigId = n.data?.params?.gigId;
   if (
+    route === 'gig-applications' &&
+    (!n.subtype || OPENS_APPLICANTS.has(n.subtype)) &&
+    typeof gigId === 'string' &&
+    SAFE_ID.test(gigId)
+  ) {
+    // Focus the exact applicant when the bell carries their id; otherwise just the list.
+    const applicationId = n.data?.params?.applicationId;
+    return typeof applicationId === 'string' && SAFE_ID.test(applicationId)
+      ? `/gigs/${gigId}/applicants?focus=${applicationId}`
+      : `/gigs/${gigId}/applicants`;
+  }
+  if (
     route === 'gig-details' &&
     OPENS_SPECIFIC_GIG.has(n.subtype) &&
     typeof gigId === 'string' &&
@@ -289,6 +341,37 @@ export function resolveNotifTarget(n: Pick<Notification, 'subtype' | 'data'>): s
       : `${gigPath}?tab=discussion`;
   }
   return route;
+}
+
+/** `params` as a plain object: the object form (in-app rows, Expo push) or its
+ *  JSON-string form (FCM-style push, where the provider stringifies nested values —
+ *  push.service.ts `serializeData`); anything else → undefined. */
+function readParams(raw: unknown): Record<string, any> | undefined {
+  let v = raw;
+  if (typeof v === 'string') {
+    try { v = JSON.parse(v); } catch { return undefined; }
+  }
+  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, any>) : undefined;
+}
+
+/** The push-tap twin of `resolveNotifTarget`: the same decision, fed from the flat
+ *  `data` of an `expo-notifications` response — `{ route, params, notificationId,
+ *  subtype? }` — instead of a stored notification row. Undefined when `data` carries
+ *  no usable route (the caller then opens the notifications screen).
+ *   • `params` may be a JSON string (see readParams).
+ *   • `subtype` is not in the push payload contract yet (push.service.ts
+ *     `PushNotificationPayload.data`). Without it the `gig-details` allow-list can't
+ *     match, so such a push lands on the board — fail closed, which keeps
+ *     `gig.cancelled` (gig hard-deleted → detail 404s) off the detail screen. Once the
+ *     backend adds `subtype` to the push `data`, those taps open the gig with no
+ *     frontend change. */
+export function resolvePushTarget(data: Record<string, unknown> | null | undefined): string | undefined {
+  const route = data?.route;
+  if (typeof route !== 'string' || !route) return undefined;
+  return resolveNotifTarget({
+    subtype: typeof data?.subtype === 'string' ? data.subtype : '',
+    data: { route, params: readParams(data?.params) },
+  });
 }
 
 /* ── category filter tabs ── */

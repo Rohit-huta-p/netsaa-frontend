@@ -55,16 +55,17 @@ export function PersonCard({
         .map((w) => w[0].toUpperCase())
         .join('');
 
-    // Non-agency meta: artists lead with craft, creative leads lead with their
-    // company (org) name — both followed by city. artType/organizationName are
-    // mutually exclusive per kind, so one expression covers both.
+    // Non-agency meta (line 2, the subtitle). For a creative lead the org name is
+    // the TITLE line (above: organizationName || displayName), so it must NOT be
+    // repeated here — meta is just craft/city. artType is undefined for CLs, so
+    // this leaves them with city (→ headline → "NETSA member" as fallbacks).
     const meta = isAgency
         ? (person.services && person.services.length
-              ? person.services.slice(0, 2).join(' · ')
-              : person.city) || 'Agency'
-        : [person.artType, person.organizationName, person.city].filter(Boolean).join(' · ') ||
-          person.headline ||
-          'NETSA member';
+            ? person.services.slice(0, 2).join(' · ')
+            : person.city) || 'Agency'
+        : [person.artType, person.city].filter(Boolean).join(' · ') ||
+        person.headline ||
+        'NETSA member';
 
     return (
         <Pressable
@@ -113,7 +114,7 @@ export function PersonCard({
                     numberOfLines={1}
                     style={{ fontFamily: 'Outfit-SemiBold', color: C.t0, fontSize: 14 }}
                 >
-                    {person.displayName}
+                    {person.organizationName || person.displayName}
                 </Text>
                 <View
                     style={{
@@ -174,8 +175,8 @@ function ConnectButton({ state, onConnect }: { state: ConnState; onConnect: () =
         state === 'connected'
             ? { bg: C.avatarbg, border: C.avatarbg, fg: C.t1, Icon: Check, label: 'Connected' }
             : state === 'pending'
-            ? { bg: 'transparent', border: C.hair2, fg: C.t3, Icon: Clock, label: 'Pending' }
-            : { bg: C.orange, border: C.orange, fg: C.ink, Icon: Link2, label: 'Connect' };
+                ? { bg: 'transparent', border: C.hair2, fg: C.t3, Icon: Clock, label: 'Pending' }
+                : { bg: C.orange, border: C.orange, fg: C.ink, Icon: Link2, label: 'Connect' };
     const Icon = cfg.Icon;
 
     return (
@@ -189,8 +190,8 @@ function ConnectButton({ state, onConnect }: { state: ConnState; onConnect: () =
                 state === 'connected'
                     ? 'open-connect-connected'
                     : state === 'pending'
-                    ? 'open-connect-pending'
-                    : 'open-connect'
+                        ? 'open-connect-pending'
+                        : 'open-connect'
             }
             style={{
                 flexDirection: 'row',

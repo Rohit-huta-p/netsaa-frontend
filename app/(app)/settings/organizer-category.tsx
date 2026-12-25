@@ -8,18 +8,20 @@ import AppScrollView from '@/components/AppScrollView';
 import { useAuthStore } from '@/stores/authStore';
 import authService from '@/services/authService';
 import {
-    User, Clapperboard, Music2, Briefcase, BookOpen, HelpCircle, PenLine, Check,
+    User, Clapperboard, Music2, BookOpen, HelpCircle, PenLine, Check,
 } from 'lucide-react-native';
 import { CL_ORG_TYPES, normalizeOrgType, type CLOrgTypeValue } from '@/constants/orgTypes';
 
 /* ── Category data ── */
-const ORG_CATEGORIES = [
-    { id: 'individual',            label: 'Independent',          sub: 'Solo organizer or company of one',     icon: User },
-    { id: 'production_company',    label: 'Production company',   sub: 'Shows, events & content production',   icon: Clapperboard },
-    { id: 'performing_arts_group', label: 'Performing arts group',sub: 'Ensemble, troupe, sabha — any genre',  icon: Music2 },
-    { id: 'agency',                label: 'Agency',               sub: 'Talent booking, management & casting', icon: Briefcase },
-    { id: 'academy',               label: 'Training institute',   sub: 'Dance school, acting studio, academy', icon: BookOpen },
-] as const satisfies { id: CLOrgTypeValue; label: string; sub: string; icon: any }[];
+const CATEGORY_ICONS: Record<CLOrgTypeValue, any> = {
+    individual: User,
+    production_company: Clapperboard,
+    performing_arts_group: Music2,
+    academy: BookOpen,
+};
+const ORG_CATEGORIES = CL_ORG_TYPES.map((t) => ({
+    id: t.value, label: t.label, sub: t.examples, icon: CATEGORY_ICONS[t.value],
+}));
 
 type CategoryId = CLOrgTypeValue;
 

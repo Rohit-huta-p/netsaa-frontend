@@ -10,6 +10,7 @@ import { usePickAndCrop } from '@/hooks/usePickAndCrop';
 import { uploadMediaFlow } from '@/utils/upload';
 import MediaCropper from '@/components/media/MediaCropper';
 import useAuthStore from '@/stores/authStore';
+import { orgTypeLabel } from '@/constants/orgTypes';
 import type { CLOFormData } from '@/types/clOnboarding';
 import {
   AccentProvider, ROLE_ACCENT, StepHeader, PrimaryButton, Note, RK, RK_FONT,
@@ -77,7 +78,7 @@ export default function Step2Visual({ data, update, onNext, onSkip, deferUpload 
   }
 
   const orgName = data.organizationName?.trim() || 'Your company';
-  const orgMeta = [data.organizerTypeCategory, data.city?.trim()].filter(Boolean).join(' · ');
+  const orgMeta = [orgTypeLabel(data.organizerTypeCategory), data.city?.trim()].filter(Boolean).join(' · ');
 
   // Preview the staged local pick (defer mode) or the uploaded URL.
   const coverUri = data.coverAsset?.uri ?? (data.coverUrl || '');

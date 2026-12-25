@@ -412,7 +412,10 @@ export const ProfileEditModal: React.FC<Props> = ({ profileData }) => {
         setSkills(profileData.skills || []); setShowSkillDropdown(false);
         setLanguages(profileData.languages || []);
         setSocials({ instagramHandle: profileData.instagramHandle || '', youtubeUrl: profileData.youtubeUrl || '', spotifyUrl: profileData.spotifyUrl || '', soundcloudUrl: profileData.soundcloudUrl || '' });
-        setOrgType(normalizeOrgType(profileData.organizerTypeCategory) || 'individual'); setOrgWebsite(profileData.organizationWebsite || '');
+        // A client's 'agency' drives their account, so keep it as stored.
+        const storedOrgType = profileData.organizerTypeCategory;
+        setOrgType(user?.role === 'client' && storedOrgType === 'agency' ? storedOrgType : normalizeOrgType(storedOrgType) || 'individual');
+        setOrgWebsite(profileData.organizationWebsite || '');
         setProfileImageUrl(profileData.profileImageUrl || '');
         setGalleryUrls([...(profileData.galleryUrls || []), '', '', '', '', ''].slice(0, 5));
         setVideoReels((profileData.videoReels || []).slice(0, 3));
@@ -1097,7 +1100,6 @@ export const ProfileEditModal: React.FC<Props> = ({ profileData }) => {
         individual: UserIcon,
         production_company: Building2,
         performing_arts_group: Users,
-        agency: Briefcase,
         academy: Home,
     };
     const ORG_TYPES = CL_ORG_TYPES.map((t) => ({ label: t.label, value: t.value, icon: ORG_TYPE_ICONS[t.value] }));

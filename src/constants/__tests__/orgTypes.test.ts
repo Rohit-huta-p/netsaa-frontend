@@ -12,6 +12,7 @@ describe('normalizeOrgType', () => {
         expect(normalizeOrgType('venue')).toBe('production_company');
         expect(normalizeOrgType('college')).toBe('academy');
         expect(normalizeOrgType('institution')).toBe('academy');
+        expect(normalizeOrgType('agency')).toBe('production_company');
     });
     it('returns "" for empty / unmappable values', () => {
         expect(normalizeOrgType(undefined)).toBe('');
@@ -22,11 +23,13 @@ describe('normalizeOrgType', () => {
 
 describe('orgTypeLabel', () => {
     it('labels canonical + legacy values with the canonical label', () => {
-        expect(orgTypeLabel('individual')).toBe('Independent');
-        expect(orgTypeLabel('production_company')).toBe('Production company');
-        expect(orgTypeLabel('academy')).toBe('Training institute');
-        expect(orgTypeLabel('registered_business')).toBe('Production company');
-        expect(orgTypeLabel('college')).toBe('Training institute');
+        expect(orgTypeLabel('individual')).toBe('Solo professional');
+        expect(orgTypeLabel('production_company')).toBe('Company');
+        expect(orgTypeLabel('performing_arts_group')).toBe('Arts group');
+        expect(orgTypeLabel('academy')).toBe('Academy');
+        expect(orgTypeLabel('agency')).toBe('Company');
+        expect(orgTypeLabel('registered_business')).toBe('Company');
+        expect(orgTypeLabel('college')).toBe('Academy');
     });
     it('falls back to the raw value for unknown, and "" for empty', () => {
         expect(orgTypeLabel('weird_value')).toBe('weird_value');

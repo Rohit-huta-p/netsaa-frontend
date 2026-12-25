@@ -8,17 +8,16 @@ import AppScrollView from '@/components/AppScrollView';
 import { useAuthStore } from '@/stores/authStore';
 import authService from '@/services/authService';
 import {
-    User, Clapperboard, Music2, Briefcase, BookOpen, HelpCircle, PenLine, Check,
+    User, Clapperboard, Music2, BookOpen, HelpCircle, PenLine, Check,
 } from 'lucide-react-native';
 import { CL_ORG_TYPES, normalizeOrgType, type CLOrgTypeValue } from '@/constants/orgTypes';
 
 /* ── Category data ── */
 const ORG_CATEGORIES = [
-    { id: 'individual',            label: 'Independent',          sub: 'Solo organizer or company of one',     icon: User },
-    { id: 'production_company',    label: 'Production company',   sub: 'Shows, events & content production',   icon: Clapperboard },
-    { id: 'performing_arts_group', label: 'Performing arts group',sub: 'Ensemble, troupe, sabha — any genre',  icon: Music2 },
-    { id: 'agency',                label: 'Agency',               sub: 'Talent booking, management & casting', icon: Briefcase },
-    { id: 'academy',               label: 'Training institute',   sub: 'Dance school, acting studio, academy', icon: BookOpen },
+    { id: 'individual',            label: 'Solo professional',    sub: 'Choreographer, producer, organiser',     icon: User },
+    { id: 'production_company',    label: 'Company',              sub: 'Events, production, agencies & venues',  icon: Clapperboard },
+    { id: 'performing_arts_group', label: 'Arts group',           sub: 'Troupe, band, theatre group',            icon: Music2 },
+    { id: 'academy',               label: 'Academy',              sub: 'Dance school, acting studio, institute', icon: BookOpen },
 ] as const satisfies { id: CLOrgTypeValue; label: string; sub: string; icon: any }[];
 
 type CategoryId = CLOrgTypeValue;

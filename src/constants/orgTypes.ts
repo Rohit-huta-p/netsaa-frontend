@@ -1,23 +1,22 @@
 // Canonical Creative Lead org-type taxonomy — the single source of truth.
-// 5 CL types (performing-arts hiring orgs). Venue / Brand / Corporate are CLIENT
-// types, deliberately excluded. See NETSA_CL_Onboarding_Handoff.md §5.
+// Values are what the backend stores; labels are display-only. Venue / Brand /
+// Corporate are CLIENT types, deliberately excluded.
 export const CL_ORG_TYPES = [
-    { value: 'individual',           label: 'Independent' },
-    { value: 'production_company',   label: 'Production company' },
-    { value: 'performing_arts_group',label: 'Performing arts group' },
-    { value: 'agency',               label: 'Agency' },
-    { value: 'academy',              label: 'Training institute' },
+    { value: 'individual',           label: 'Solo professional' },
+    { value: 'production_company',   label: 'Company' },
+    { value: 'performing_arts_group',label: 'Arts group' },
+    { value: 'academy',              label: 'Academy' },
 ] as const;
 
 export type CLOrgTypeValue = (typeof CL_ORG_TYPES)[number]['value'];
 
 /**
- * Legacy organizerTypeCategory values that predate the canonical 5. The backend enum
- * retains them for backwards-compat but every picker hides them; they are mapped
- * forward here so a stored legacy doc still shows a canonical label and preselects
- * the right option. (Mapping per NETSA_CL_Onboarding_Handoff.md §5.)
+ * Stored organizerTypeCategory values the CL pickers don't offer. The backend enum
+ * retains them; they are mapped forward here so a stored doc still shows a CL label
+ * and preselects the right option.
  */
 export const LEGACY_ORG_TYPE_MAP: Record<string, CLOrgTypeValue> = {
+    agency:              'production_company', // still a live Client type, never rewrite it for clients
     college:             'academy',
     institution:         'academy',
     registered_business: 'production_company',

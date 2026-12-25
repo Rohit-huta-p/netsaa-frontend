@@ -11,7 +11,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-    Alert, View, Text, Pressable, StyleSheet,
+    View, Text, Pressable, StyleSheet,
     ActivityIndicator, ScrollView,
 } from 'react-native';
 import Animated, {
@@ -25,6 +25,7 @@ import type { ImagePickerAsset } from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
 
 import { useCheckEmail } from '@/hooks/useAuthQueries';
+import { useConfirm } from '@/components/ui/ConfirmProvider';
 import { MIN_REGISTRATION_AGE, MAJORITY_AGE } from '@/constants/registration';
 import authService from '@/services/authService';
 import { useAuthStore } from '@/stores/authStore';
@@ -73,12 +74,29 @@ const FONT = {
 const ARTIST_TOTAL = 5;
 const CL_TOTAL     = 7; // 3 shared + 4 CL-specific
 
+// One copy for the live check on the phone step and for the sign-up-time 409, so the
+// two can't say different things about the same problem.
+const PHONE_TAKEN_MESSAGE = 'That phone number is already registered. Try a different one.';
+// users-service answers 409 { code: 'PHONE_TAKEN' } when the number was taken after the
+// live check (another sign-up got there first, or the check couldn't run).
+const isPhoneTaken = (err: any): boolean => err?.response?.data?.code === 'PHONE_TAKEN';
+// A quick failure worth one more try: the connection dropped (no response) or the server
+// answered 5xx. Never after a timeout — that wait was already paid, retrying doubles it —
+// and never a 4xx, which a retry can't fix.
+const isQuickTransientFailure = (err: any): boolean => {
+    if (err?.code === 'ECONNABORTED' || err?.code === 'ETIMEDOUT') return false;
+    return !err?.response || err.response.status >= 500;
+};
+
 const EASE_OUT    = Easing.bezier(0.23, 1, 0.32, 1);
 const EASE_IN_OUT = Easing.bezier(0.77, 0, 0.175, 1);
 
 export default function RegisterScreen() {
     const setAuth = useAuthStore((s) => s.setAuth);
     const checkEmailMutation = useCheckEmail();
+    // App-wide dialog: RN-web's Alert.alert is a no-op, so errors raised through it never
+    // showed on web. confirm({ alert }) is the OS alert on native and a modal on web.
+    const confirm = useConfirm();
     const navigation = useNavigation();
 
     // Role from welcome.tsx params
@@ -106,6 +124,10 @@ export default function RegisterScreen() {
     // Set right before an intentional navigation away (final submit) so the
     // back-interceptor lets that removal through instead of catching it.
     const leavingRef = useRef(false);
+    // True while a sign-up request is in flight. `loading` is state and lags a render, so
+    // a double-tap in the same frame (or "Skip for now" tapped mid-submit) would
+    // otherwise send the sign-up twice.
+    const submittingRef = useRef(false);
 
 
     /* ─── Shared form state (steps 0-2) ─── */
@@ -167,6 +189,17 @@ export default function RegisterScreen() {
         }));
     }
 
+    /* ─── Phone number taken at sign-up time ───
+       The live check on the phone step should catch this, so landing here means another
+       sign-up took the number meanwhile (or the check couldn't run). The number lives on
+       the identity step, so send them back to it with the reason rather than leaving
+       them on the last step with no way to fix it. */
+    const backToPhoneStep = () => {
+        setStepError(PHONE_TAKEN_MESSAGE);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        animateToStep(1);
+    };
+
     /* ─── Intercept the system back (Android hardware / browser back / iOS swipe)
        so it steps one screen back inside the wizard instead of popping the whole
        auth flow. Only "back" actions are caught; replace/navigate (the final
@@ -221,6 +254,8 @@ export default function RegisterScreen() {
 
     /* ─── CL: create account + save organizer profile (final step only) ─── */
     const submitCLRegistration = async () => {
+        if (submittingRef.current || leavingRef.current) return;
+        submittingRef.current = true;
         setLoading(true);
         try {
             // 1) Create the account — the first and only backend write of the flow.
@@ -285,10 +320,15 @@ export default function RegisterScreen() {
             leavingRef.current = true;
             router.replace('/(app)/dashboard');
         } catch (err: any) {
+            if (isPhoneTaken(err)) {
+                backToPhoneStep();
+                return;
+            }
             const msg = err?.response?.data?.msg || err?.response?.data?.message || err?.message || 'Could not create your account. Please try again.';
-            Alert.alert('Registration failed', msg);
+            void confirm({ title: 'Registration failed', body: msg, alert: true });
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         } finally {
+            submittingRef.current = false;
             setLoading(false);
         }
     };
@@ -325,6 +365,38 @@ export default function RegisterScreen() {
             }
         }
 
+        // Phone uniqueness check on the identity step — same idea as the email check
+        // above. Only when a number was typed (it's optional). A lookup that still fails
+        // is non-fatal: the server re-checks at sign-up.
+        //
+        // Called through authService rather than useCheckPhone so the attempts are
+        // explicit and don't depend on the app-wide mutation defaults (retry: 1, and
+        // pausing while NetInfo says offline): one retry after a short pause for a quick
+        // failure, none otherwise.
+        if (stepIdx === 1 && phoneNumber.trim()) {
+            setLoading(true);
+            try {
+                const phone = phoneNumber.trim();
+                const lookup = () => authService.checkPhone({ phone });
+                const checked = lookup().catch(async (e: any) => {
+                    if (!isQuickTransientFailure(e)) throw e;
+                    await new Promise((r) => setTimeout(r, 1000));
+                    return lookup();
+                });
+                // Floor the spinner at ~300ms so a fast response doesn't just flash.
+                const [res] = await Promise.all([checked, new Promise((r) => setTimeout(r, 300))]);
+                if (res.exists) {
+                    setStepError(PHONE_TAKEN_MESSAGE);
+                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+                    return;
+                }
+            } catch {
+                // Non-fatal — proceed
+            } finally {
+                setLoading(false);
+            }
+        }
+
         if (stepIdx < TOTAL_STEPS - 1) {
             animateToStep(stepIdx + 1);
         } else {
@@ -343,6 +415,8 @@ export default function RegisterScreen() {
 
     /* ─── Artist submit ─── */
     const submitArtistRegistration = async () => {
+        if (submittingRef.current || leavingRef.current) return;
+        submittingRef.current = true;
         setLoading(true);
         setStepError(null);
         try {
@@ -420,10 +494,15 @@ export default function RegisterScreen() {
                 router.replace('/(app)/gigs');
             }
         } catch (err: any) {
+            if (isPhoneTaken(err)) {
+                backToPhoneStep();
+                return;
+            }
             const msg = err.response?.data?.msg || err.response?.data?.message || err.message || 'Registration failed.';
             setStepError(msg);
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         } finally {
+            submittingRef.current = false;
             setLoading(false);
         }
     };
@@ -439,7 +518,7 @@ export default function RegisterScreen() {
 
     const ctaLabel = isArtistMediaStep
         ? (loading ? 'Creating your account…' : 'Create account')
-        : (loading && stepIdx === 0 ? 'Checking…' : 'Continue');
+        : (loading && stepIdx <= 1 ? 'Checking…' : 'Continue');
 
     // CL steps 3-6 have their own full-screen layout (KeyboardAvoidingView + ScrollView + CTA)
     const showCLSteps = isCL && stepIdx >= 3;
@@ -604,7 +683,8 @@ export default function RegisterScreen() {
                                 )}
                                 <Pressable
                                     onPress={() => submitArtistRegistration()}
-                                    style={{ paddingVertical: 8 }}
+                                    disabled={loading}
+                                    style={{ paddingVertical: 8, opacity: loading ? 0.4 : 1 }}
                                 >
                                     <Text style={{
                                         fontFamily: FONT.body,

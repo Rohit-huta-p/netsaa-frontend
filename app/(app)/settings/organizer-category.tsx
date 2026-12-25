@@ -13,12 +13,15 @@ import {
 import { CL_ORG_TYPES, normalizeOrgType, type CLOrgTypeValue } from '@/constants/orgTypes';
 
 /* ── Category data ── */
-const ORG_CATEGORIES = [
-    { id: 'individual',            label: 'Solo professional',    sub: 'Choreographer, producer, organiser',     icon: User },
-    { id: 'production_company',    label: 'Company',              sub: 'Events, production, agencies & venues',  icon: Clapperboard },
-    { id: 'performing_arts_group', label: 'Arts group',           sub: 'Troupe, band, theatre group',            icon: Music2 },
-    { id: 'academy',               label: 'Academy',              sub: 'Dance school, acting studio, institute', icon: BookOpen },
-] as const satisfies { id: CLOrgTypeValue; label: string; sub: string; icon: any }[];
+const CATEGORY_ICONS: Record<CLOrgTypeValue, any> = {
+    individual: User,
+    production_company: Clapperboard,
+    performing_arts_group: Music2,
+    academy: BookOpen,
+};
+const ORG_CATEGORIES = CL_ORG_TYPES.map((t) => ({
+    id: t.value, label: t.label, sub: t.examples, icon: CATEGORY_ICONS[t.value],
+}));
 
 type CategoryId = CLOrgTypeValue;
 

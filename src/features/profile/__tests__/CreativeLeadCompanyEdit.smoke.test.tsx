@@ -87,6 +87,7 @@ describe('CreativeLeadCompanyEdit smoke', () => {
         expect(txt).toContain('known for');       // Specialties title
         expect(txt).toContain('The showcase');     // Productions title
         expect(txt).toContain('Arts group'); // org-type option label
+        expect(txt).toContain('Event company, production house, agency'); // examples for the chosen type
         expect(txt).toContain('Weddings & corporate shows, done right.'); // tagline loads (editable now)
         expect(txt).toContain('Spotify');            // Links: new Spotify field
         expect(txt).toContain('Coming soon');       // Team / Billing (P2)

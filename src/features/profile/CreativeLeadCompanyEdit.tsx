@@ -340,6 +340,7 @@ export function CreativeLeadCompanyEdit() {
     };
 
     const initial = (name.trim()[0] || 'M').toUpperCase();
+    const orgTypeExamples = CL_ORG_TYPES.find((o) => o.value === orgType)?.examples;
 
     return (
         <View style={s.container}>
@@ -442,6 +443,7 @@ export function CreativeLeadCompanyEdit() {
                             );
                         })}
                     </View>
+                    {orgTypeExamples ? <Text style={s.otypeExamples}>{orgTypeExamples}</Text> : null}
 
                     <Field label="Based in" value={city} onChangeText={(t) => { setCity(t); mark(); }} placeholder="City" icon={<MapPin size={16} color={C.t3} />} style={{ marginTop: 26 }} />
 
@@ -699,6 +701,7 @@ const s = StyleSheet.create({
     otypeSel: { borderBottomColor: C.orange },
     otypeText: { fontFamily: F.body, fontSize: T.otype, color: C.t3 },
     otypeTextSel: { color: C.orange, fontFamily: F.semi },
+    otypeExamples: { fontFamily: F.body, fontSize: T.sm, color: C.t3, marginTop: 8 },
 
     // bio
     bioInput: { fontFamily: F.body, fontSize: T.body, color: C.cream, backgroundColor: C.well, borderWidth: 1, borderColor: C.hair, borderRadius: 13, paddingHorizontal: 14, paddingVertical: 12, minHeight: 104, textAlignVertical: 'top' },

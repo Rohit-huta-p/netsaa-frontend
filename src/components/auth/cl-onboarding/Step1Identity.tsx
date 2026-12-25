@@ -101,7 +101,7 @@ export default function Step1Identity({ data, update, onNext }: Props) {
             <Pressable style={s.optionSheet} onPress={e => e.stopPropagation()}>
               <Text style={s.sheetTitle}>WHAT KIND OF COMPANY?</Text>
               <ScrollView style={{ maxHeight: 360 }} showsVerticalScrollIndicator={false}>
-                {CL_ORG_TYPES.map(({ value, label }) => {
+                {CL_ORG_TYPES.map(({ value, label, examples }) => {
                   const active = data.organizerTypeCategory === value;
                   return (
                     <Pressable
@@ -112,7 +112,10 @@ export default function Step1Identity({ data, update, onNext }: Props) {
                         setDropdownOpen(false);
                       }}
                     >
-                      <Text style={[s.optionLabel, active && s.optionLabelActive]}>{label}</Text>
+                      <View style={s.optionText}>
+                        <Text style={[s.optionLabel, active && s.optionLabelActive]}>{label}</Text>
+                        <Text style={s.optionExamples}>{examples}</Text>
+                      </View>
                       {active && <Check size={15} color={CL.border} strokeWidth={2.5} />}
                     </Pressable>
                   );
@@ -142,9 +145,12 @@ const s = StyleSheet.create({
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
   optionSheet:  { backgroundColor: RK.surface, borderTopLeftRadius: 18, borderTopRightRadius: 18, paddingTop: 16, paddingBottom: 32 },
   sheetTitle:   { fontFamily: RK_FONT.mono, fontSize: 9, letterSpacing: 1.6, color: RK.muted, marginBottom: 8, paddingHorizontal: 20 },
-  optionRow:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 15, paddingHorizontal: 20, borderBottomWidth: 1, borderBottomColor: RK.hair },
+  optionRow:    { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 20, borderBottomWidth: 1, borderBottomColor: RK.hair },
+  optionText:   { flex: 1 },
   optionLabel:       { fontFamily: RK_FONT.body, fontSize: 14.5, color: RK.cream2 },
   optionLabelActive: { color: RK.cream, fontFamily: RK_FONT.semi },
+  // Brighter than RK.muted on purpose: it has to be readable at this size.
+  optionExamples:    { fontFamily: RK_FONT.body, fontSize: 12, color: RK.cream2, opacity: 0.65, marginTop: 3 },
   // CTA
   footer: { paddingHorizontal: 24, paddingBottom: 28, paddingTop: 12, backgroundColor: RK.bg },
 });

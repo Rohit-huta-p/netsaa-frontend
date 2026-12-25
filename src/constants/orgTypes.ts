@@ -1,11 +1,11 @@
 // Canonical Creative Lead org-type taxonomy — the single source of truth.
-// Values are what the backend stores; labels are display-only. Venue / Brand /
-// Corporate are CLIENT types, deliberately excluded.
+// Values are what the backend stores; labels and examples are display-only.
+// Venue / Brand / Corporate are CLIENT types, deliberately excluded.
 export const CL_ORG_TYPES = [
-    { value: 'individual',           label: 'Solo professional' },
-    { value: 'production_company',   label: 'Company' },
-    { value: 'performing_arts_group',label: 'Arts group' },
-    { value: 'academy',              label: 'Academy' },
+    { value: 'individual',           label: 'Solo professional', examples: 'Choreographer, casting director, organiser' },
+    { value: 'production_company',   label: 'Company',           examples: 'Event company, production house, agency' },
+    { value: 'performing_arts_group',label: 'Arts group',        examples: 'Dance crew, theatre troupe, band' },
+    { value: 'academy',              label: 'Academy',           examples: 'Dance school, acting studio, institute' },
 ] as const;
 
 export type CLOrgTypeValue = (typeof CL_ORG_TYPES)[number]['value'];

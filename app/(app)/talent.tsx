@@ -18,6 +18,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { InviteSheet } from '@/components/talent/InviteSheet';
 import { PersonCard, ConnState } from '@/components/talent/PersonCard';
 import { TalentFilterSheet } from '@/components/talent/TalentFilterSheet';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 
 // A·Minimal palette (locked tokens — same family as /network, gigs, CL home).
 // Filters are greyscale; orange is reserved for the primary Connect action.
@@ -133,6 +134,10 @@ export default function Talent() {
     };
 
     const [q, setQ] = useState('');
+    // Debounce the value that drives the directory QUERY so we don't fire a
+    // request (and, server-side, an Atlas $search aggregate) on every keystroke.
+    // The TextInput stays bound to `q`, so the field itself remains responsive.
+    const debouncedQ = useDebouncedValue(q, 300);
     // Seed the craft filter from Home's "Browse by craft" (it pushes ?craft=).
     const { craft } = useLocalSearchParams<{ craft?: string }>();
     const initialCraft = Array.isArray(craft) ? craft[0] : craft;
@@ -148,8 +153,8 @@ export default function Talent() {
     const [filterOpen, setFilterOpen] = useState(false);
 
     const { data, isLoading } = useQuery({
-        queryKey: ['directory', q, role, filters],
-        queryFn: () => directoryService.list({ q, role, filters }),
+        queryKey: ['directory', debouncedQ, role, filters],
+        queryFn: () => directoryService.list({ q: debouncedQ, role, filters }),
     });
     // Defense in depth: even under "All", a CL never sees agencies. The directory
     // API also enforces this server-side (viewer-scoped pipeline); this guards
@@ -492,7 +497,7 @@ export default function Talent() {
                     crafts={CATEGORIES}
                     cities={CITIES}
                     role={role}
-                    q={q}
+                    q={debouncedQ}
                     onApply={setFilters}
                     onClose={() => setFilterOpen(false)}
                 />

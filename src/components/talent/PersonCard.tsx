@@ -55,11 +55,14 @@ export function PersonCard({
         .map((w) => w[0].toUpperCase())
         .join('');
 
+    // Non-agency meta: artists lead with craft, creative leads lead with their
+    // company (org) name — both followed by city. artType/organizationName are
+    // mutually exclusive per kind, so one expression covers both.
     const meta = isAgency
         ? (person.services && person.services.length
               ? person.services.slice(0, 2).join(' · ')
               : person.city) || 'Agency'
-        : [person.artType, person.city].filter(Boolean).join(' · ') ||
+        : [person.artType, person.organizationName, person.city].filter(Boolean).join(' · ') ||
           person.headline ||
           'NETSA member';
 

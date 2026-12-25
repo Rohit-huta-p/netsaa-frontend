@@ -26,6 +26,8 @@ export interface DirectoryPerson {
     trustTier?: string;
     /** Agencies only — their service tags (from the Organizer doc). */
     services?: string[];
+    /** Creative leads — company name from the Organizer doc (a CL is a company/org profile). */
+    organizationName?: string;
 }
 
 export interface TalentFilters {

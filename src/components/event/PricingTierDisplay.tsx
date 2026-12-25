@@ -6,7 +6,8 @@ import { ActiveTier, PricingTier } from '@/types/event';
 interface PricingTierDisplayProps {
     activeTier: ActiveTier | null;
     nextTier?: ActiveTier;
-    allTiers?: PricingTier[];
+    // Rows are also read for `remainingSlots`, which lives on ActiveTier (not PricingTier).
+    allTiers?: (PricingTier & Pick<ActiveTier, 'remainingSlots'>)[];
     onRegister?: () => void;
     showWarning?: boolean;
 }

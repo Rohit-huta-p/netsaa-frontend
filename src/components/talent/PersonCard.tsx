@@ -2,8 +2,8 @@
 //
 // Shared directory talent card (A·Minimal). Filled #1C1C23 tile, neutral avatar,
 // a single neutral role pill (the purple/amber/teal badges are gone), and a
-// state-aware Connect pill: solid orange (connect) · solid grey (connected) ·
-// ghost grey (pending). Orange is the one accent, reserved for the Connect action.
+// state-aware Connect pill: solid off-white (connect) · solid grey (connected) ·
+// ghost grey (pending).
 // No favourite/save heart.
 import { View, Text, Pressable, Image } from 'react-native';
 import { Link2, Clock, Check, Building2 } from 'lucide-react-native';
@@ -22,6 +22,8 @@ const C = {
     t3: '#8B8B99',
     orange: '#FF6B35',
     ink: '#190B05',
+    offwhite: '#E8E8EC',
+    offwhiteText: '#1C1C23',
 };
 
 const ROLE_LABEL: Record<string, string> = {
@@ -168,7 +170,7 @@ export function PersonCard({
 }
 
 // ─── Connect pill ───────────────────────────────────────────────────────────
-// none → "Connect" (solid orange) · connected → "Connected" (solid grey) ·
+// none → "Connect" (solid off-white) · connected → "Connected" (solid grey) ·
 // pending → "Pending" (ghost grey). Always opens the sheet.
 function ConnectButton({ state, onConnect }: { state: ConnState; onConnect: () => void }) {
     const cfg =
@@ -176,7 +178,7 @@ function ConnectButton({ state, onConnect }: { state: ConnState; onConnect: () =
             ? { bg: C.avatarbg, border: C.avatarbg, fg: C.t1, Icon: Check, label: 'Connected' }
             : state === 'pending'
                 ? { bg: 'transparent', border: C.hair2, fg: C.t3, Icon: Clock, label: 'Pending' }
-                : { bg: C.orange, border: C.orange, fg: C.ink, Icon: Link2, label: 'Connect' };
+                : { bg: C.offwhite, border: C.offwhite, fg: C.offwhiteText, Icon: Link2, label: 'Connect' };
     const Icon = cfg.Icon;
 
     return (

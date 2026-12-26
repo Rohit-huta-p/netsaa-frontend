@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Text, Pressable, TextInput, ActivityIndicator } from 'react-native';
+import { View, Text, Pressable, TextInput } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useBottomNavScroll, NAV_SCROLL_EVENT_THROTTLE } from '@/components/nav/navVisibility';
 import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
@@ -18,6 +18,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { InviteSheet } from '@/components/talent/InviteSheet';
 import { PersonCard, ConnState } from '@/components/talent/PersonCard';
 import { TalentFilterSheet } from '@/components/talent/TalentFilterSheet';
+import { TalentSkeleton } from '@/components/talent/TalentSkeleton';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 
 // A·Minimal palette (locked tokens — same family as /network, gigs, CL home).
@@ -407,7 +408,7 @@ export default function Talent() {
 
                 {/* Results */}
                 {isLoading ? (
-                    <ActivityIndicator color={C.orange} style={{ marginTop: 40 }} />
+                    <TalentSkeleton />
                 ) : (
                     <Animated.FlatList
                         data={people}

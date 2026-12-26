@@ -1,10 +1,10 @@
-import { useState } from 'react';
-import { View, Text, Pressable, TextInput } from 'react-native';
+import { useState, useRef, useEffect } from 'react';
+import { View, Text, Pressable, TextInput, ActivityIndicator, ScrollView, StyleSheet } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useBottomNavScroll, NAV_SCROLL_EVENT_THROTTLE } from '@/components/nav/navVisibility';
 import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Search, Filter, X, Users } from 'lucide-react-native';
+import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { Search, Filter, X, Users, SlidersHorizontal } from 'lucide-react-native';
 import {
     directoryService,
     DirectoryPerson,
@@ -41,6 +41,10 @@ const C = {
     ink: '#190B05',
     offwhite: '#E8E8EC',
     offwhiteText: '#1C1C23',
+    // Active-tab + filter-badge accent. Greyscale to match the directory's current
+    // palette; flip both to '#FF6B35' / '#190B05' for the events board's orange.
+    accent: '#E8E8EC',
+    accentInk: '#1C1C23',
 };
 
 const CATEGORIES = [
@@ -76,11 +80,119 @@ const CITIES = [
     'Jaipur',
     'Chandigarh',
 ];
+
+// Header chrome styles (mirrors the events board's masthead → toolbar → tabs →
+// count rhythm; src/components/events/board + app/(app)/events/index.tsx).
+const hs = StyleSheet.create({
+    // Masthead
+    masthead: { marginBottom: 14 },
+    eyebrow: { fontFamily: 'SpaceMono-Regular', fontSize: 10, letterSpacing: 2, color: C.t3 },
+    title: { fontFamily: 'DMSerifDisplay_400Regular', fontSize: 26, letterSpacing: -0.4, color: C.t0, marginTop: 7 },
+    sub: { fontFamily: 'Outfit-Regular', fontSize: 12.5, color: C.t2, marginTop: 6, lineHeight: 19 },
+
+    // Toolbar: search · funnel
+    toolbar: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 },
+    search: {
+        flex: 1,
+        height: 46,
+        backgroundColor: C.well,
+        borderWidth: 1,
+        borderColor: C.hair,
+        borderRadius: 14,
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 14,
+        gap: 10,
+    },
+    searchInput: { flex: 1, fontFamily: 'Outfit-Regular', color: C.t0, fontSize: 14, padding: 0 },
+    funnel: { width: 46, height: 46, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+    funnelBadge: {
+        position: 'absolute',
+        top: -5,
+        right: -5,
+        minWidth: 17,
+        height: 17,
+        paddingHorizontal: 4,
+        borderRadius: 9,
+        backgroundColor: C.accent,
+        borderWidth: 2,
+        borderColor: C.bg,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    funnelBadgeTxt: { fontFamily: 'Outfit-Bold', fontSize: 9, color: C.accentInk },
+
+    // Role tabs + More pill
+    tabsRow: { marginBottom: 14, flexGrow: 0, flexShrink: 0 },
+    tab: {
+        height: 33,
+        paddingHorizontal: 14,
+        borderRadius: 11,
+        borderWidth: 1,
+        borderColor: C.hair2,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    tabOn: { backgroundColor: C.accent, borderColor: C.accent },
+    tabTxt: { fontFamily: 'SpaceMono-Regular', fontSize: 10, letterSpacing: 1, color: C.t2 },
+    tabTxtOn: { fontFamily: 'Outfit-Bold', color: C.accentInk },
+    more: {
+        height: 33,
+        paddingHorizontal: 13,
+        borderRadius: 11,
+        borderWidth: 1,
+        borderColor: C.hair2,
+        backgroundColor: C.well,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 7,
+    },
+    moreTxt: { fontFamily: 'SpaceMono-Regular', fontSize: 10, letterSpacing: 1, color: C.t1 },
+    moreBadge: {
+        minWidth: 15,
+        height: 15,
+        paddingHorizontal: 4,
+        borderRadius: 8,
+        backgroundColor: C.accent,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    moreBadgeTxt: { fontFamily: 'Outfit-Bold', fontSize: 9, color: C.accentInk },
+
+    // Active-filter chips
+    chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
+    chip: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        borderWidth: 1,
+        borderColor: C.offwhite,
+        backgroundColor: C.offwhite,
+        borderRadius: 99,
+        paddingLeft: 12,
+        paddingRight: 8,
+        paddingVertical: 5,
+    },
+    chipTxt: { fontFamily: 'Outfit-SemiBold', fontSize: 12, color: C.offwhiteText },
+
+    // Count row
+    countRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 10,
+        minHeight: 20,
+    },
+    count: { fontFamily: 'SpaceMono-Regular', fontSize: 10, letterSpacing: 1.6, color: C.t3 },
+    countB: { fontFamily: 'Outfit-Bold', color: C.t1 },
+});
+
 export default function Talent() {
     const router = useRouter();
     const queryClient = useQueryClient();
     const navClearance = (useMobileTabBarHeight() || 64) + 56;
     const onNavScroll = useBottomNavScroll();
+    const listRef = useRef<any>(null);
     const authRole = useAuthStore((s) => s.role);
     const isClient = authRole === 'client';
     // A creative_lead hires artists DOWN the chain; agencies are client-layer
@@ -153,14 +265,25 @@ export default function Talent() {
     // Filter panel bottom-sheet open/closed
     const [filterOpen, setFilterOpen] = useState(false);
 
-    const { data, isLoading } = useQuery({
+    const { data, isLoading, isFetching } = useQuery({
         queryKey: ['directory', debouncedQ, role, filters],
         queryFn: () => directoryService.list({ q: debouncedQ, role, filters }),
+        // Keep previous results on screen while a new query (debounced search, tab,
+        // or filter change) is in flight — no teardown to skeletons mid-search,
+        // mirroring the events board. isFetching drives the quiet count-row spinner.
+        placeholderData: keepPreviousData,
     });
     // Defense in depth: even under "All", a CL never sees agencies. The directory
     // API also enforces this server-side (viewer-scoped pipeline); this guards
     // against stale or over-broad responses.
     const people = (data?.people ?? []).filter((p) => !(isCreativeLead && p.kind === 'agency'));
+
+    // The pinned header keeps the list mounted across searches (the old layout
+    // unmounted it on each load, which reset scroll as a side effect). Reset to
+    // the top when the query changes so new results don't land mid-list.
+    useEffect(() => {
+        listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    }, [debouncedQ, role, filters]);
 
     // Active-filter chips — one removable chip per active facet (sort excluded).
     const chips: { key: string; label: string; clear: () => void }[] = [
@@ -216,117 +339,61 @@ export default function Talent() {
         <>
             <Stack.Screen options={{ headerShown: false }} />
             <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: 12, paddingHorizontal: 20 }}>
-                <View
-                    style={{
-                        flexDirection: 'row',
-                        alignItems: 'flex-end',
-                        justifyContent: 'space-between',
-                        marginBottom: 14,
-                    }}
-                >
-                    <Text
-                        style={{
-                            fontFamily: 'DMSerifDisplay_400Regular',
-                            color: C.t0,
-                            fontSize: 24,
-                        }}
-                    >
-                        Find talent
-                    </Text>
-                    {!isLoading && (
-                        <Text
-                            style={{
-                                fontFamily: 'SpaceMono',
-                                color: C.t3,
-                                fontSize: 10,
-                                letterSpacing: 0.4,
-                                paddingBottom: 4,
-                            }}
-                        >
-                            {people.length} {people.length === 1 ? 'person' : 'people'}
-                        </Text>
-                    )}
+                {/* Masthead — eyebrow · serif title · subtitle (mirrors the events board) */}
+                <View style={hs.masthead}>
+                    <Text style={hs.eyebrow}>DISCOVER · TALENT</Text>
+                    <Text style={hs.title}>Find talent</Text>
+                    <Text style={hs.sub}>{'Dancers, actors, musicians & creative leads.'}</Text>
                 </View>
 
-                {/* Search + filter funnel */}
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-                    <View
-                        style={{
-                            flex: 1,
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            gap: 8,
-                            backgroundColor: C.well,
-                            borderWidth: 1,
-                            borderColor: C.hair,
-                            borderRadius: 12,
-                            paddingHorizontal: 12,
-                            paddingVertical: 9,
-                        }}
-                    >
-                        <Search size={16} color={C.t3} />
+                {/* Toolbar: search · filter funnel */}
+                <View style={hs.toolbar}>
+                    <View style={hs.search}>
+                        <Search size={18} color={isFetching && q ? C.t0 : C.t3} />
                         <TextInput
                             value={q}
                             onChangeText={setQ}
                             placeholder="Search dancers, choreographers…"
                             placeholderTextColor={C.t3}
-                            style={{
-                                flex: 1,
-                                fontFamily: 'Outfit-Regular',
-                                color: C.t0,
-                                fontSize: 13,
-                            }}
+                            style={hs.searchInput}
+                            returnKeyType="search"
                         />
+                        {q.length > 0 && (
+                            <Pressable onPress={() => setQ('')} hitSlop={8} accessibilityLabel="clear-search">
+                                <X size={16} color={C.t2} />
+                            </Pressable>
+                        )}
                     </View>
 
-                    {/* Funnel → opens the filter panel. Greyscale: fills grey (not orange)
-                        when filters are active, with an off-white count badge. */}
+                    {/* Funnel → opens the refine sheet. Greyscale fill when filters are
+                        active, with an off-white count badge. */}
                     <Pressable
                         onPress={() => setFilterOpen(true)}
                         accessibilityLabel="open-filters"
-                        style={{
-                            width: 44,
-                            height: 44,
-                            borderRadius: 12,
-                            borderWidth: 1,
-                            borderColor: hasFilters ? C.hair2 : C.hair,
-                            backgroundColor: hasFilters ? C.avatarbg : C.well,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                        }}
+                        style={[
+                            hs.funnel,
+                            {
+                                borderColor: hasFilters ? C.hair2 : C.hair,
+                                backgroundColor: hasFilters ? C.avatarbg : C.well,
+                            },
+                        ]}
                     >
                         <Filter size={18} color={hasFilters ? C.t0 : C.t2} />
                         {hasFilters && (
-                            <View
-                                style={{
-                                    position: 'absolute',
-                                    top: -4,
-                                    right: -4,
-                                    minWidth: 16,
-                                    height: 16,
-                                    borderRadius: 8,
-                                    backgroundColor: C.offwhite,
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    paddingHorizontal: 3,
-                                }}
-                            >
-                                <Text
-                                    style={{
-                                        fontFamily: 'Outfit-SemiBold',
-                                        color: C.offwhiteText,
-                                        fontSize: 10,
-                                    }}
-                                >
-                                    {activeFilterCount(filters)}
-                                </Text>
+                            <View style={hs.funnelBadge}>
+                                <Text style={hs.funnelBadgeTxt}>{activeFilterCount(filters)}</Text>
                             </View>
                         )}
                     </Pressable>
                 </View>
 
-                {/* Role segment chips */}
-                <View style={{ flexDirection: 'row', marginBottom: 12 }}>
+                {/* Role tabs + More pill (a second entry into the refine sheet) */}
+                <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{ gap: 8, paddingRight: 4 }}
+                    style={hs.tabsRow}
+                >
                     {[
                         { k: null, l: 'All' },
                         { k: 'artist', l: 'Artists' },
@@ -336,81 +403,58 @@ export default function Talent() {
                     ].map((r) => {
                         const active = role === r.k;
                         return (
-                            <Pressable
-                                key={r.l}
-                                onPress={() => setRole(r.k)}
-                                style={{
-                                    borderWidth: 1,
-                                    borderColor: C.hair2,
-                                    backgroundColor: active ? C.avatarbg : 'transparent',
-                                    borderRadius: 99,
-                                    paddingHorizontal: 11,
-                                    paddingVertical: 5,
-                                    marginRight: 6,
-                                }}
-                            >
-                                <Text
-                                    style={{
-                                        fontFamily: active ? 'Outfit-SemiBold' : 'Outfit-Regular',
-                                        color: active ? C.t0 : C.t2,
-                                        fontSize: 12,
-                                    }}
-                                >
-                                    {r.l}
-                                </Text>
+                            <Pressable key={r.l} onPress={() => setRole(r.k)} style={[hs.tab, active && hs.tabOn]}>
+                                <Text style={[hs.tabTxt, active && hs.tabTxtOn]}>{r.l.toUpperCase()}</Text>
                             </Pressable>
                         );
                     })}
-                </View>
+                    <Pressable onPress={() => setFilterOpen(true)} style={hs.more} accessibilityLabel="more-filters">
+                        <SlidersHorizontal size={13} color={C.t2} />
+                        <Text style={hs.moreTxt}>MORE</Text>
+                        {hasFilters && (
+                            <View style={hs.moreBadge}>
+                                <Text style={hs.moreBadgeTxt}>{activeFilterCount(filters)}</Text>
+                            </View>
+                        )}
+                    </Pressable>
+                </ScrollView>
 
-                {/* Active filters — removable off-white chips (the funnel opens the panel) */}
+                {/* Active filters — removable off-white chips */}
                 {chips.length > 0 && (
-                    <View
-                        style={{
-                            flexDirection: 'row',
-                            flexWrap: 'wrap',
-                            gap: 8,
-                            marginBottom: 12,
-                        }}
-                    >
+                    <View style={hs.chipsRow}>
                         {chips.map((chip) => (
                             <Pressable
                                 key={chip.key}
                                 onPress={chip.clear}
                                 accessibilityLabel={`clear-filter-${chip.key}`}
-                                style={{
-                                    flexDirection: 'row',
-                                    alignItems: 'center',
-                                    gap: 6,
-                                    borderWidth: 1,
-                                    borderColor: C.offwhite,
-                                    backgroundColor: C.offwhite,
-                                    borderRadius: 99,
-                                    paddingLeft: 12,
-                                    paddingRight: 8,
-                                    paddingVertical: 5,
-                                }}
+                                style={hs.chip}
                             >
-                                <Text
-                                    style={{
-                                        fontFamily: 'Outfit-SemiBold',
-                                        color: C.offwhiteText,
-                                        fontSize: 12,
-                                    }}
-                                >
-                                    {chip.label}
-                                </Text>
+                                <Text style={hs.chipTxt}>{chip.label}</Text>
                                 <X size={13} color={C.t4} />
                             </Pressable>
                         ))}
                     </View>
                 )}
 
+                {/* Count row (mirrors the events board's "{n} · FOUND") */}
+                <View style={hs.countRow}>
+                    {isLoading ? (
+                        <Text style={hs.count}>SEARCHING…</Text>
+                    ) : (
+                        <Text style={hs.count}>
+                            <Text style={hs.countB}>{people.length}</Text>
+                            {` ${people.length === 1 ? 'PERSON' : 'PEOPLE'} · FOUND`}
+                        </Text>
+                    )}
+                    {isFetching && !isLoading ? <ActivityIndicator size="small" color={C.t3} /> : null}
+                </View>
+
                 {/* Results */}
                 {isLoading ? (
                     <TalentSkeleton />
                 ) : (
                     <Animated.FlatList
+                        ref={listRef}
                         data={people}
                         keyExtractor={(p: DirectoryPerson) => p._id}
                         onScroll={onNavScroll}

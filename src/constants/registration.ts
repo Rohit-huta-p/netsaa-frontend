@@ -78,6 +78,9 @@ export const ARTIST_TYPES: { id: string; label: string; icon: React.ElementType 
     { id: 'other', label: 'Other', icon: Sparkles },
 ];
 
+/** What sign-up saves for a craft: the label, as the profile editor does. Anything else passes through. */
+export const artistTypeLabel = (id: string) => ARTIST_TYPES.find(t => t.id === id)?.label ?? id;
+
 /* ═════════════════════════════════════════════════════════════
  *  EXPERIENCE LEVELS — Step 6 (skippable)
  * ═════════════════════════════════════════════════════════════ */

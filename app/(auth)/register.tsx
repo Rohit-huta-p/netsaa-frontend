@@ -26,7 +26,7 @@ import * as Haptics from 'expo-haptics';
 
 import { useCheckEmail } from '@/hooks/useAuthQueries';
 import { useConfirm } from '@/components/ui/ConfirmProvider';
-import { MIN_REGISTRATION_AGE, MAJORITY_AGE } from '@/constants/registration';
+import { MIN_REGISTRATION_AGE, MAJORITY_AGE, artistTypeLabel } from '@/constants/registration';
 import authService from '@/services/authService';
 import { useAuthStore } from '@/stores/authStore';
 import { usePendingAuthActionStore } from '@/stores/pendingAuthActionStore';
@@ -440,7 +440,7 @@ export default function RegisterScreen() {
             try {
                 const patch: Record<string, any> = {};
                 if (dob)           patch.dateOfBirth = dob.toISOString();
-                if (artistType)    patch.artistType  = [artistType];
+                if (artistType)    patch.artistType  = [artistTypeLabel(artistType)];
                 if (skills.length) patch.skills      = skills;
                 if (bio.trim())    patch.bio         = bio.trim();
                 if (Object.keys(patch).length) await authService.updateProfile(patch);

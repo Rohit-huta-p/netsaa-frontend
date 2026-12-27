@@ -66,6 +66,9 @@ const CATEGORIES = [
     'Voice Artist',
     'Storyteller',
     'Folk Artist',
+    'Visual Artist',
+    'Model',
+    'Photographer',
     'Puppeteer',
 ];
 const CITIES = [

@@ -28,6 +28,8 @@
 //     searchPlaceholder="Search event types…"
 //     overlay                               // ← tap-outside-to-close, keyboard-safe sheet
 //   />
+//
+// `single` turns it into a pick-one dropdown (with `allowCustom`: pick or type one).
 
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -63,6 +65,11 @@ export function SearchableMultiSelect({
   emptyText = 'No matches.',
   allowCustom = false,
   overlay = false,
+  rows = false,
+  accent,
+  single = false,
+  maxLength,
+  accessibilityLabel,
 }: {
   /** Currently-selected option values. */
   selected: string[];
@@ -85,6 +92,16 @@ export function SearchableMultiSelect({
    * "Specialties" editor).
    */
   overlay?: boolean;
+  /** List the options as full-width rows (a dropdown list) instead of wrapped pills. */
+  rows?: boolean;
+  /** Recolours the picked and active states. Without it the picker stays orange. */
+  accent?: { base: string; border: string; on: string; soft: string };
+  /** Pick one: a pick closes the panel and the field shows it as plain text. */
+  single?: boolean;
+  /** Longest value that can be typed. */
+  maxLength?: number;
+  /** Screen-reader name of a `single` field. */
+  accessibilityLabel?: string;
 }) {
   const { height: winH } = useWindowDimensions();
   const [open, setOpen] = useState(false);
@@ -133,6 +150,21 @@ export function SearchableMultiSelect({
   const showAddRow = allowCustom && customValue.length > 0 && !exactMatch && !selected.includes(customValue);
 
   const close = () => setOpen(false);
+  const pick = (v: string) => {
+    onToggle(v);
+    if (single) { setQ(''); close(); }
+  };
+  // Return takes what was typed (pick-one, or anywhere typing is allowed): the option of
+  // that name, else a custom value. On a multi-select it never unpicks.
+  const submit = () => {
+    const t = customValue.toLowerCase();
+    if (!t || !(single || allowCustom)) return;
+    const hit = allOptions.find((o) => o.value.toLowerCase() === t || o.label.toLowerCase() === t);
+    if (!hit && !allowCustom) return;
+    const v = hit ? hit.value : customValue;
+    if (single || !selected.includes(v)) pick(v);
+    setQ('');
+  };
 
   // Pills scroller: taller in the sheet, compact inline.
   const pillsMaxH = overlay ? Math.round(Math.min(340, winH * 0.42)) : 168;
@@ -149,22 +181,24 @@ export function SearchableMultiSelect({
           placeholder={searchPlaceholder}
           placeholderTextColor={C.t3}
           style={s.searchInput}
+          maxLength={maxLength}
+          onSubmitEditing={submit}
         />
       </View>
       <ScrollView
         style={{ maxHeight: pillsMaxH }}
-        contentContainerStyle={s.opts}
+        contentContainerStyle={rows ? null : s.opts}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
         {showAddRow && (
           <Pressable
             testID="msms-addrow"
-            style={s.addRow}
-            onPress={() => { onToggle(customValue); setQ(''); }}
+            style={[s.addRow, accent && { borderColor: accent.border, backgroundColor: accent.soft }]}
+            onPress={() => { pick(customValue); setQ(''); }}
           >
-            <Plus size={13} color={C.orange} strokeWidth={2.5} />
-            <Text style={s.addRowTxt}>Add "{customValue}"</Text>
+            <Plus size={13} color={accent?.border ?? C.orange} strokeWidth={2.5} />
+            <Text style={[s.addRowTxt, accent && { color: C.cream }]}>Add "{customValue}"</Text>
           </Pressable>
         )}
         {filtered.length === 0 && !showAddRow ? (
@@ -176,11 +210,24 @@ export function SearchableMultiSelect({
               <Pressable
                 key={o.value}
                 testID={`msms-opt-${o.value}`}
-                style={[s.pill, on && s.pillOn]}
-                onPress={() => onToggle(o.value)}
+                style={rows
+                  ? [s.row, on && { backgroundColor: accent?.soft ?? C.orangeSoft }]
+                  : [s.pill, on && s.pillOn, on && accent && { backgroundColor: accent.base, borderColor: accent.base }]}
+                onPress={() => pick(o.value)}
+                accessibilityRole={single ? 'radio' : 'checkbox'}
+                accessibilityState={{ checked: on }}
               >
-                {on ? <Check size={11} color={C.ink} /> : null}
-                <Text style={[s.pillTxt, on && s.pillTxtOn]}>{o.label}</Text>
+                {rows ? (
+                  <>
+                    <Text style={[s.rowTxt, on && s.rowTxtOn]}>{o.label}</Text>
+                    {on ? <Check size={15} color={accent?.border ?? C.orange} strokeWidth={2.5} /> : null}
+                  </>
+                ) : (
+                  <>
+                    {on ? <Check size={11} color={accent?.on ?? C.ink} /> : null}
+                    <Text style={[s.pillTxt, on && s.pillTxtOn, on && accent && { color: accent.on }]}>{o.label}</Text>
+                  </>
+                )}
               </Pressable>
             );
           })
@@ -194,22 +241,31 @@ export function SearchableMultiSelect({
       {/* Field — removable chips + caret; tap toggles (inline) or opens the sheet (overlay). */}
       <Pressable
         testID="msms-field"
-        style={[s.field, open && s.fieldOpen]}
+        style={[s.field, open && s.fieldOpen, open && accent && { borderColor: accent.border }]}
         onPress={() => (overlay ? setOpen(true) : setOpen((v) => !v))}
+        accessibilityRole={single ? 'button' : undefined} // multi holds chip buttons
+        accessibilityLabel={accessibilityLabel}
       >
         {selected.length === 0 ? (
           <Text style={s.ph}>{placeholder}</Text>
+        ) : single ? (
+          <Text style={s.value} numberOfLines={1}>{labelOf(selected[0])}</Text>
         ) : (
           selected.map((v) => (
             // Tapping a chip (or its ×) removes just that value; it does not open the panel.
-            <Pressable key={v} style={s.chip} onPress={() => onToggle(v)} hitSlop={4}>
-              <Text style={s.chipTxt}>{labelOf(v)}</Text>
-              <X size={12} color={C.orange} />
+            <Pressable
+              key={v}
+              style={[s.chip, accent && { backgroundColor: accent.base, borderColor: accent.base }]}
+              onPress={() => onToggle(v)}
+              hitSlop={4}
+            >
+              <Text style={[s.chipTxt, accent && { color: accent.on }]}>{labelOf(v)}</Text>
+              <X size={12} color={accent?.on ?? C.orange} />
             </Pressable>
           ))
         )}
         <View style={[s.caret, open && { transform: [{ rotate: '180deg' }] }]}>
-          <ChevronDown size={18} color={open ? C.orange : C.t3} />
+          <ChevronDown size={18} color={open ? accent?.border ?? C.orange : C.t3} />
         </View>
       </Pressable>
 
@@ -247,6 +303,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
+    alignContent: 'center', // or a wrapping row's one line sits at the top
     gap: 7,
     paddingLeft: 12,
     paddingRight: 44,
@@ -255,6 +312,7 @@ const s = StyleSheet.create({
   },
   fieldOpen: { borderColor: C.orangeOpen },
   ph: { fontFamily: F.body, fontSize: 13, color: C.t3 },
+  value: { flexShrink: 1, fontFamily: F.body, fontSize: 14, color: C.cream },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -313,6 +371,17 @@ const s = StyleSheet.create({
   },
   searchInput: { flex: 1, color: C.cream, fontFamily: F.body, fontSize: 13, padding: 0 },
   opts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  row: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: C.hair,
+  },
+  rowTxt: { flex: 1, fontFamily: F.body, fontSize: 14, color: C.t2 },
+  rowTxtOn: { fontFamily: F.semi, color: C.cream },
   pill: {
     minHeight: 34,
     flexDirection: 'row',

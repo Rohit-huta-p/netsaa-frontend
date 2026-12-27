@@ -96,4 +96,29 @@ describe('SearchableMultiSelect', () => {
     expect(pillIds[0]).toBe('msms-opt-Jazz');        // custom is first
     expect(pillIds).toContain('msms-opt-a');          // curated options still present
   });
+
+  it('return adds what was typed, and never unpicks', () => {
+    const onToggle = jest.fn();
+    const r = setup({ overlay: true, allowCustom: true, selected: ['a'], onToggle });
+    fire(r, 'msms-field');
+    fire(r, 'msms-search', 'onChangeText', 'Jazz');
+    fire(r, 'msms-search', 'onSubmitEditing');
+    expect(onToggle).toHaveBeenLastCalledWith('Jazz');
+    fire(r, 'msms-search', 'onChangeText', 'ALPHA'); // already picked
+    fire(r, 'msms-search', 'onSubmitEditing');
+    expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+
+  it('rows: options are checkboxes that still toggle', () => {
+    const onToggle = jest.fn();
+    const r = setup({ overlay: true, rows: true, selected: ['a'], onToggle });
+    fire(r, 'msms-field');
+    const state = (id: string) =>
+      nodes(r, id).find((n: any) => n.props.accessibilityState)?.props.accessibilityState;
+    expect(state('msms-opt-a')).toEqual({ checked: true });
+    expect(state('msms-opt-b')).toEqual({ checked: false });
+    fire(r, 'msms-opt-b');
+    expect(onToggle).toHaveBeenCalledWith('b');
+    expect(exists(r, 'msms-backdrop')).toBe(true); // stays open for more picks
+  });
 });

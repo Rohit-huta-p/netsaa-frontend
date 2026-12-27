@@ -4,6 +4,5 @@ export * from './AccentContext';
 export * from './ProgressPills';
 export * from './StepHeader';
 export * from './Field';
-export * from './Chip';
 export * from './PrimaryButton';
 export * from './Note';

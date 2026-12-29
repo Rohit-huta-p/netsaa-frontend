@@ -8,7 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { ConfirmProvider } from '@/components/ui/ConfirmProvider';
 import { queryClient } from '../src/lib/react-query';
-import { resetProfileCacheOnAccountChange } from '@/lib/resetProfileCacheOnAccountChange';
+import { resetOnAccountChange } from '@/lib/resetOnAccountChange';
 import { queryKeys } from "@/constants/queryKeys";
 import {
     useFonts,
@@ -102,8 +102,8 @@ export default function RootLayout() {
         }
     }, [fontsLoaded, fontError, isHydrated]);
 
-    // Cached profiles belong to whoever was signed in when they were fetched.
-    useEffect(() => resetProfileCacheOnAccountChange(queryClient), []);
+    // What was fetched or typed under one account is dropped when the account changes.
+    useEffect(() => resetOnAccountChange(queryClient), []);
 
     useEffect(() => {
         if (!accessToken) {

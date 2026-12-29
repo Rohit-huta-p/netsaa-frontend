@@ -8,6 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { ConfirmProvider } from '@/components/ui/ConfirmProvider';
 import { queryClient } from '../src/lib/react-query';
+import { resetProfileCacheOnAccountChange } from '@/lib/resetProfileCacheOnAccountChange';
 import { queryKeys } from "@/constants/queryKeys";
 import {
     useFonts,
@@ -100,6 +101,9 @@ export default function RootLayout() {
             SplashScreen.hideAsync();
         }
     }, [fontsLoaded, fontError, isHydrated]);
+
+    // Cached profiles belong to whoever was signed in when they were fetched.
+    useEffect(() => resetProfileCacheOnAccountChange(queryClient), []);
 
     useEffect(() => {
         if (!accessToken) {

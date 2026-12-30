@@ -19,3 +19,6 @@ export const NUDITY_LEVEL_COPY: Record<NudityLevel, string> = {
   Artistic: 'Nudity in a fine-art context (editorial, tasteful, non-explicit).',
   Nude: 'Full nudity. Paid gigs only; underage talent forbidden by law.',
 };
+
+/** Anything above None is for adults. The server refuses under-18s on the same rule. */
+export const isAdultOnly = (level?: string | null): boolean => !!level && level !== 'None';

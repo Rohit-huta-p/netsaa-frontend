@@ -7,6 +7,7 @@
 
 import dayjs from 'dayjs';
 import { isDeadlinePassed, deadlineDaysLeft } from '@/lib/deadline';
+import { NUDITY_LEVEL_COPY, isAdultOnly, type NudityLevel } from '@/constants/nudityLevels';
 
 export interface Fact {
   k: string;
@@ -32,6 +33,7 @@ export interface GigDetailVM {
   facts: Fact[]; // Pay · When · Where · Slots
   about: string;
   responsibilities: string[];
+  shoot: LookingForRow[]; // model gigs only: nudity level first, then shoot type, wardrobe, rights
   lookingFor: LookingForRow[];
   requiredSkills: string[];
   perks: string[];
@@ -178,6 +180,24 @@ function heightVM(h: any): string | undefined {
   return parts.length ? parts.join(' · ') : undefined;
 }
 
+function shootVM(gig: any): LookingForRow[] {
+  const m = gig?.modelDetails ?? {};
+  const level: NudityLevel | undefined = m.nudityLevel;
+  if (!gig?.artistTypes?.includes('Model') && !isAdultOnly(level)) return [];
+
+  const rows: LookingForRow[] = [
+    level
+      ? { k: 'Nudity', v: isAdultOnly(level) ? `${level} · 18+ only` : level, sub: NUDITY_LEVEL_COPY[level] }
+      : { k: 'Nudity', v: 'Not stated', sub: 'Ask in Discussion before you apply.' },
+  ];
+  const wardrobe = m.wardrobeNotes?.trim();
+  if (m.shootType) rows.push({ k: 'Shoot type', v: m.shootType });
+  if (wardrobe) rows.push({ k: 'Wardrobe', v: wardrobe });
+  if (m.usageRights?.length) rows.push({ k: 'Usage rights', v: m.usageRights.join(', ') });
+  if (m.releaseRequired) rows.push({ k: 'Model release', v: 'Required' });
+  return rows;
+}
+
 export function buildGigDetailVM(gig: any): GigDetailVM {
   const loc = gig?.location ?? {};
   const snap = gig?.organizerSnapshot ?? {};
@@ -218,6 +238,7 @@ export function buildGigDetailVM(gig: any): GigDetailVM {
     facts: [{ k: 'Pay', v: pay.tbd ? 'TBD' : pay.amount, sub: pay.tbd ? undefined : pay.unit }, whenFact(gig?.schedule), whereFact(loc), slotsFact(gig)],
     about: (gig?.description ?? '').trim(),
     responsibilities: (gig?.responsibilities ?? []).map((r: string) => r.trim()).filter(Boolean),
+    shoot: shootVM(gig),
     lookingFor,
     requiredSkills: gig?.requiredSkills ?? [],
     perks: gig?.compensation?.perks ?? [],

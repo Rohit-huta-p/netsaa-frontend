@@ -37,6 +37,14 @@ describe('runHardChecks', () => {
     expect(issues.some((i) => i.id === 'UNDERAGE_ADULT')).toBe(true);
   });
 
+  it('flags END_BEFORE_START only when the end date is earlier', () => {
+    const flagged = (startDate: string, endDate?: string) =>
+      runHardChecks({ schedule: { startDate, endDate } }).some((i) => i.id === 'END_BEFORE_START');
+    expect(flagged('2099-01-12T12:00:00.000Z', '2099-01-10T12:00:00.000Z')).toBe(true);
+    expect(flagged('2099-01-12T12:00:00.000Z', '2099-01-12T12:00:00.000Z')).toBe(false);
+    expect(flagged('2099-01-12T12:00:00.000Z')).toBe(false);
+  });
+
   it('flags PAST_DATE when startDate < today', () => {
     const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const issues = runHardChecks({

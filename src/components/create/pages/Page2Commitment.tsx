@@ -67,6 +67,16 @@ const LANGUAGE_SENSITIVE_TYPES = new Set(['Singer', 'Emcee', 'Actor']);
 
 export default function Page2Commitment({ artistTypes, value, onChange }: Page2CommitmentProps) {
   const update = (patch: Partial<Page2Value>) => onChange({ ...value, ...patch });
+  // The end date moves with the start, so the gig keeps its length.
+  const moveStart = (d: Date) => {
+    const start = dayjs(d);
+    const patch: Partial<Page2Value> = { startDate: start.format('YYYY-MM-DD') };
+    if (value.startDate && value.endDate) {
+      const extraDays = Math.max(0, dayjs(value.endDate).diff(value.startDate, 'day'));
+      patch.endDate = start.add(extraDays, 'day').format('YYYY-MM-DD');
+    }
+    update(patch);
+  };
   const showLanguage = artistTypes.some((t) => LANGUAGE_SENSITIVE_TYPES.has(t));
   const [stateOpen, setStateOpen] = useState(false);
 
@@ -80,7 +90,7 @@ export default function Page2Commitment({ artistTypes, value, onChange }: Page2C
             <DatePickerInput
               label="Start"
               value={value.startDate || undefined}
-              onChange={(d: Date) => update({ startDate: dayjs(d).format('YYYY-MM-DD') })}
+              onChange={moveStart}
               minimumDate={new Date()}
             />
           </View>

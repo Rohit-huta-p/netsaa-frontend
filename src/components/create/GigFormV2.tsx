@@ -264,7 +264,9 @@ export function buildBackendPayload(state: GigFormV2State) {
     applicationDeadline: toCalendarInstant(state.p2.applicationDeadline),
     termsAndConditions: state.p4.termsAndConditions,
     musicDetails: coerceMusicDetails(state.p3.music),
-    modelDetails: state.p3.model,
+    // Answers stay in the form if Model is unpicked, but must not reach the gig:
+    // a leftover nudity level would make it 18+.
+    modelDetails: state.p1.artistTypes.includes('Model') ? state.p3.model : {},
     visualDetails: {
       roleType: state.p3.visual.roleType,
       bodyType: state.p3.visual.bodyType,

@@ -1,6 +1,7 @@
 // src/components/gigs/detail/DetailsTab.tsx
-// Details panel: facts strip + About(+read more) · What you'll do · Who we're
-// looking for · Compensation · Perks · Terms. Sections self-hide when empty.
+// Details panel: facts strip + About(+read more) · The shoot (model gigs) · What
+// you'll do · Who we're looking for · Compensation · Perks · Terms. Sections
+// self-hide when empty.
 
 import React, { useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
@@ -31,6 +32,17 @@ export function DetailsTab({ vm }: { vm: GigDetailVM }) {
               </Text>
             ) : null}
           </Text>
+        </>
+      )}
+
+      {vm.shoot.length > 0 && (
+        <>
+          <SectionTitle accent="main">The shoot</SectionTitle>
+          <View style={{ marginTop: 2 }}>
+            {vm.shoot.map((r, i) => (
+              <KVRow key={r.k} k={r.k} v={r.v} sub={r.sub} last={i === vm.shoot.length - 1} />
+            ))}
+          </View>
         </>
       )}
 

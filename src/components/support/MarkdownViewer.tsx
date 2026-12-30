@@ -96,11 +96,13 @@ const MarkdownViewer: React.FC<MarkdownViewerProps> = ({ content }) => {
                     </Text>
                 );
             } else if (match[8] && match[9]) {
+                // Copy it now: onPress runs after the loop, when `match` is already null.
+                const url = match[9];
                 parts.push(
                     <Text
                         key={`l${key++}`}
                         style={{ color: '#EA698B', textDecorationLine: 'underline' }}
-                        onPress={() => Linking.openURL(match[9])}
+                        onPress={() => Linking.openURL(url)}
                     >
                         {match[8]}
                     </Text>

@@ -12,7 +12,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     View, Text, Pressable, StyleSheet,
-    ActivityIndicator, ScrollView,
+    ActivityIndicator, ScrollView, Platform, TextInput,
 } from 'react-native';
 import Animated, {
     useSharedValue, useAnimatedStyle,
@@ -30,6 +30,11 @@ import { MIN_REGISTRATION_AGE, MAJORITY_AGE, artistTypeLabel } from '@/constants
 import authService from '@/services/authService';
 import { useAuthStore } from '@/stores/authStore';
 import { usePendingAuthActionStore } from '@/stores/pendingAuthActionStore';
+import { GUIDED_SIGNUP_ENABLED } from '@/lib/constants';
+import { GuidedSheet } from '@/components/auth/guided/GuidedSheet';
+import { useGuidedSheet, type GuidedQuestion } from '@/components/auth/guided/useGuidedSheet';
+import { question } from '@/components/auth/guided/questions';
+import type { Guided } from '@/components/auth/guided/GuidedField';
 
 // Artist steps
 import { Step1Credentials }   from '@/components/auth/artist-registration/Step1Credentials';
@@ -87,6 +92,25 @@ const isQuickTransientFailure = (err: any): boolean => {
     if (err?.code === 'ECONNABORTED' || err?.code === 'ETIMEDOUT') return false;
     return !err?.response || err.response.status >= 500;
 };
+
+const EMAIL_TAKEN_MESSAGE = 'That email is already registered. Try logging in.';
+const emailInvalid = (email: string) =>
+    !email.trim() || !/\S+@\S+\.\S+/.test(email) ? 'Please enter a valid email' : null;
+const passwordInvalid = (password: string) =>
+    password.length < 8 ? 'Password must be at least 8 characters' : null;
+const fullNameInvalid = (name: string) =>
+    name.trim().length < 2 ? 'Full name must be at least 2 characters' : null;
+const dobInvalid = (dob: Date | null, ageYears: number | null) => {
+    if (!dob) return 'Please select your date of birth';
+    if (dob.getTime() >= Date.now()) return 'Date of birth must be in the past';
+    if (ageYears === null) return 'Please select a valid date';
+    if (ageYears < MIN_REGISTRATION_AGE) return `You must be at least ${MIN_REGISTRATION_AGE} to use NETSA`;
+    if (ageYears > 120) return 'Please enter a valid date of birth';
+    return null;
+};
+const artistTypeInvalid = (type: string) => (type ? null : 'Please choose your artist type');
+const skillsInvalid = (skills: string[]) => (skills.length ? null : 'Please select at least one skill');
+const required = (value: string, text: string) => () => (value.trim() ? null : text);
 
 const EASE_OUT    = Easing.bezier(0.23, 1, 0.32, 1);
 const EASE_IN_OUT = Easing.bezier(0.77, 0, 0.175, 1);
@@ -153,6 +177,20 @@ export default function RegisterScreen() {
         [],
     );
 
+    /* ─── Is this email already registered? A failed lookup isn't fatal: sign-up re-checks. ─── */
+    const emailTakenProblem = async (): Promise<string | null> => {
+        try {
+            // Floor the wait at ~300ms so a fast response doesn't just flash.
+            const [res] = await Promise.all([
+                checkEmailMutation.mutateAsync({ email: email.trim() }),
+                new Promise((r) => setTimeout(r, 300)),
+            ]);
+            return (res as any)?.exists ? EMAIL_TAKEN_MESSAGE : null;
+        } catch {
+            return null;
+        }
+    };
+
     /* ─── Derived age ─── */
     const ageYears = useMemo<number | null>(() => {
         if (!dob) return null;
@@ -161,6 +199,111 @@ export default function RegisterScreen() {
         return Math.floor(ms / (365.25 * 24 * 60 * 60 * 1000));
     }, [dob]);
     const isMinor = ageYears !== null && ageYears < MAJORITY_AGE;
+
+    /* ─── Is this phone number already registered? A lookup that still fails is non-fatal:
+       the server re-checks at sign-up.
+       Called through authService rather than useCheckPhone so the attempts are explicit and
+       don't depend on the app-wide mutation defaults (retry: 1, and pausing while NetInfo
+       says offline): one retry after a short pause for a quick failure, none otherwise. ─── */
+    const phoneTakenProblem = async (): Promise<string | null> => {
+        const phone = phoneNumber.trim();
+        if (!phone) return null; // optional
+        try {
+            const lookup = () => authService.checkPhone({ phone });
+            const checked = lookup().catch(async (e: any) => {
+                if (!isQuickTransientFailure(e)) throw e;
+                await new Promise((r) => setTimeout(r, 1000));
+                return lookup();
+            });
+            // Floor the wait at ~300ms so a fast response doesn't just flash.
+            const [res] = await Promise.all([checked, new Promise((r) => setTimeout(r, 300))]);
+            return res.exists ? PHONE_TAKEN_MESSAGE : null;
+        } catch {
+            return null;
+        }
+    };
+
+    /* ─── Guided sign-up: one question at a time in a bottom sheet, on every step that has
+       questions (the photo and company-visual steps have none). Behind GUIDED_SIGNUP_ENABLED. ─── */
+    const guided = GUIDED_SIGNUP_ENABLED;
+    const questionsFor = (step: number): GuidedQuestion[] => {
+        switch (step) {
+            case 0: return [
+                { ...question('email'), value: email, invalid: () => emailInvalid(email), check: emailTakenProblem },
+                { ...question('password'), value: password, invalid: () => passwordInvalid(password) },
+            ];
+            case 1: return [
+                { ...question('fullName'), value: fullName, invalid: () => fullNameInvalid(fullName) },
+                { ...question('stageName'), value: stageName },
+                { ...question('phone'), value: phoneNumber, check: phoneTakenProblem },
+            ];
+            case 2: return [{
+                ...question('dob'), value: dob?.toISOString() ?? '', invalid: () => dobInvalid(dob, ageYears),
+                // A date already there does not move on by itself.
+                button: dob ? 'Next' : undefined,
+            }];
+            case 3: return isCL ? [
+                { ...question('organizationName'), value: clData.organizationName, invalid: required(clData.organizationName, 'Please enter your company name') },
+                { ...question('organizerType'), value: clData.organizerTypeCategory, pick: true, invalid: required(clData.organizerTypeCategory, 'Please choose what kind of company') },
+                { ...question('city'), value: clData.city, invalid: required(clData.city, 'Please enter your city') },
+            ] : [
+                { ...question('artistType'), value: artistType, pick: true, invalid: () => artistTypeInvalid(artistType) },
+                { ...question('skills'), value: skills.join(), pick: true, button: 'Done', invalid: () => skillsInvalid(skills) },
+                { ...question('bio'), value: bio },
+            ];
+            case 5: return [
+                { ...question('orgBio'), value: clData.bio },
+                { ...question('services'), value: clData.services.join(), pick: true, button: 'Done' },
+            ];
+            case 6: return [
+                { ...question('website'), value: clData.organizationWebsite },
+                { ...question('years'), value: clData.yearsInBusiness },
+                { ...question('team'), value: clData.teamSize },
+                { ...question('instagram'), value: clData.instagramHandle ?? '' },
+            ];
+            default: return [];
+        }
+    };
+    const questions = questionsFor(stepIdx);
+    const sheet = useGuidedSheet(questions, stepIdx);
+
+    // A phone browser raises the keyboard only from a tap, and the next step's sheet opens on a
+    // timer. So the Continue tap parks the keyboard in a hidden input and the sheet moves it on.
+    const keeper = useRef<TextInput>(null);
+    const holdKeyboard = () => {
+        // The artist's last step has no next one; step 5's questions are the Creative Lead's.
+        const first = guided && stepIdx + 1 < TOTAL_STEPS ? questionsFor(stepIdx + 1)[0] : undefined;
+        // Not for a list or a step with no sheet: the keyboard would sit there with nothing to type in.
+        if (Platform.OS === 'web' && first && !first.pick) keeper.current?.focus();
+    };
+    const forward = () => { holdKeyboard(); animateToStep(stepIdx + 1); };
+
+    // Opens once a step has arrived (the entry cover's fade, the stack's slide or the step's
+    // own), so the keyboard doesn't ride in with it. Never on the way back.
+    const wentBack = useRef(false);
+    // A question to open on arriving: sign-up sends a taken phone number back to step 2.
+    const openOnArrival = useRef<{ name: string; text: string } | null>(null);
+    useEffect(() => {
+        if (!guided || (wentBack.current && !openOnArrival.current)) return;
+        const timer = setTimeout(() => {
+            const asked = openOnArrival.current;
+            openOnArrival.current = null;
+            if (asked) sheet.openAt(asked.name, asked.text);
+            else sheet.arrive();
+        }, stepIdx === 0 && entering ? 480 : 350);
+        return () => clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [guided, stepIdx]);
+    // A date is answered in one go (typed to the end, or picked in the calendar): move on.
+    useEffect(() => {
+        if (dob && sheet.isOpen() && sheet.question?.name === 'dob') sheet.next();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [dob]);
+    // Web: nothing behind the open sheet can be tabbed to or read.
+    const screenRef = useRef<View>(null);
+    useEffect(() => {
+        if (Platform.OS === 'web') (screenRef.current as any)?.toggleAttribute?.('inert', sheet.open);
+    }, [sheet.open]);
 
     /* ─── Shared values ─── */
     const translateX   = useSharedValue(0);
@@ -177,6 +320,8 @@ export default function RegisterScreen() {
     /* ─── Animated step transition ─── */
     function animateToStep(newIdx: number) {
         const dir = newIdx > stepIdx ? 1 : -1;
+        wentBack.current = dir < 0;
+        if (dir < 0) keeper.current?.blur();
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         translateX.set(withTiming(dir * -80, { duration: 110, easing: EASE_IN_OUT }));
         opacity.set(withTiming(0, { duration: 110, easing: EASE_IN_OUT }, (finished) => {
@@ -195,7 +340,8 @@ export default function RegisterScreen() {
        the identity step, so send them back to it with the reason rather than leaving
        them on the last step with no way to fix it. */
     const backToPhoneStep = () => {
-        setStepError(PHONE_TAKEN_MESSAGE);
+        if (guided) openOnArrival.current = { name: 'phone', text: PHONE_TAKEN_MESSAGE };
+        else setStepError(PHONE_TAKEN_MESSAGE);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         animateToStep(1);
     };
@@ -209,6 +355,8 @@ export default function RegisterScreen() {
             if (leavingRef.current) return;          // intentional final navigation
             const type = e?.data?.action?.type;
             if (type !== 'GO_BACK' && type !== 'POP') return;
+            // Guided: back goes one question back, and closes the sheet on the first.
+            if (sheet.isOpen()) { e.preventDefault(); sheet.back(); return; }
             if (stepIdx === 0) return;
             e.preventDefault();
             setStepError(null);
@@ -222,26 +370,13 @@ export default function RegisterScreen() {
     const validateCurrent = (): string | null => {
         switch (stepIdx) {
             case 0:
-                if (!email.trim() || !/\S+@\S+\.\S+/.test(email)) return 'Please enter a valid email';
-                if (password.length < 8) return 'Password must be at least 8 characters';
-                return null;
+                return emailInvalid(email) ?? passwordInvalid(password);
             case 1:
-                if (!fullName.trim() || fullName.trim().length < 2) return 'Full name must be at least 2 characters';
-                return null;
-            case 2: {
-                if (!dob) return 'Please select your date of birth';
-                if (dob.getTime() >= Date.now()) return 'Date of birth must be in the past';
-                if (ageYears === null) return 'Please select a valid date';
-                if (ageYears < MIN_REGISTRATION_AGE) return `You must be at least ${MIN_REGISTRATION_AGE} to use NETSA`;
-                if (ageYears > 120) return 'Please enter a valid date of birth';
-                return null;
-            }
+                return fullNameInvalid(fullName);
+            case 2:
+                return dobInvalid(dob, ageYears);
             case 3:
-                if (!isCL) {
-                    if (!artistType) return 'Please choose your artist type';
-                    if (skills.length === 0) return 'Please select at least one skill';
-                }
-                return null;
+                return isCL ? null : artistTypeInvalid(artistType) ?? skillsInvalid(skills);
             case 4:
                 if (!isCL && photos.length > 0 && photos.length < 2) {
                     return 'Add at least 2 photos, or skip to continue later';
@@ -337,63 +472,40 @@ export default function RegisterScreen() {
     const handleNext = async () => {
         const err = validateCurrent();
         if (err) {
-            setStepError(err);
+            // Guided: reopen the sheet at the question that needs the answer.
+            const missing = guided ? questions.find((q) => q.invalid?.()) : undefined;
+            if (missing) sheet.openAt(missing.name, err);
+            else setStepError(err);
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
             return;
         }
         setStepError(null);
+        holdKeyboard(); // before any await, while this is still the tap
 
         // Email uniqueness check on step 0 — drive the CTA spinner so the tap
         // isn't silent; the button is disabled while `loading`, blocking re-taps.
         if (stepIdx === 0) {
             setLoading(true);
-            try {
-                // Floor the spinner at ~300ms so a fast response doesn't just flash.
-                const [res] = await Promise.all([
-                    checkEmailMutation.mutateAsync({ email: email.trim() }),
-                    new Promise((r) => setTimeout(r, 300)),
-                ]);
-                if ((res as any)?.exists) {
-                    setStepError('That email is already registered. Try logging in.');
-                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-                    return;
-                }
-            } catch {
-                // Non-fatal — proceed
-            } finally {
-                setLoading(false);
+            const taken = await emailTakenProblem();
+            setLoading(false);
+            if (taken) {
+                if (guided) sheet.openAt('email', taken);
+                else setStepError(taken);
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+                return;
             }
         }
 
-        // Phone uniqueness check on the identity step — same idea as the email check
-        // above. Only when a number was typed (it's optional). A lookup that still fails
-        // is non-fatal: the server re-checks at sign-up.
-        //
-        // Called through authService rather than useCheckPhone so the attempts are
-        // explicit and don't depend on the app-wide mutation defaults (retry: 1, and
-        // pausing while NetInfo says offline): one retry after a short pause for a quick
-        // failure, none otherwise.
+        // Phone uniqueness check on the identity step — same idea as the email check above.
         if (stepIdx === 1 && phoneNumber.trim()) {
             setLoading(true);
-            try {
-                const phone = phoneNumber.trim();
-                const lookup = () => authService.checkPhone({ phone });
-                const checked = lookup().catch(async (e: any) => {
-                    if (!isQuickTransientFailure(e)) throw e;
-                    await new Promise((r) => setTimeout(r, 1000));
-                    return lookup();
-                });
-                // Floor the spinner at ~300ms so a fast response doesn't just flash.
-                const [res] = await Promise.all([checked, new Promise((r) => setTimeout(r, 300))]);
-                if (res.exists) {
-                    setStepError(PHONE_TAKEN_MESSAGE);
-                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-                    return;
-                }
-            } catch {
-                // Non-fatal — proceed
-            } finally {
-                setLoading(false);
+            const taken = await phoneTakenProblem();
+            setLoading(false);
+            if (taken) {
+                if (guided) sheet.openAt('phone', taken);
+                else setStepError(taken);
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+                return;
             }
         }
 
@@ -523,9 +635,82 @@ export default function RegisterScreen() {
     // CL steps 3-6 have their own full-screen layout (KeyboardAvoidingView + ScrollView + CTA)
     const showCLSteps = isCL && stepIdx >= 3;
 
+    // One renderer for a step's form: on the screen and, when guided, again inside the sheet.
+    const stepForm = (form?: Guided) => {
+        const clear = () => setStepError(null);
+        const shared = { onClear: clear, totalSteps: TOTAL_STEPS, guided: form };
+        const company = { data: clData, update: updateCL, guided: form };
+        switch (stepIdx) {
+            case 0: return (
+                <Step1Credentials
+                    email={email} setEmail={setEmail}
+                    password={password} setPassword={setPassword}
+                    onClear={clear}
+                    guided={form}
+                />
+            );
+            case 1: return (
+                <Step2Identity
+                    fullName={fullName} setFullName={setFullName}
+                    stageName={stageName} setStageName={setStageName}
+                    phoneNumber={phoneNumber} setPhoneNumber={setPhoneNumber}
+                    {...shared}
+                />
+            );
+            case 2: return (
+                <Step3DOB dob={dob} setDob={setDob} ageYears={ageYears} isMinor={isMinor} {...shared} />
+            );
+            case 3: return isCL ? (
+                <CLStep1Identity {...company} onNext={forward} />
+            ) : (
+                <Step4ArtistProfile
+                    artistType={artistType}
+                    onTypeChange={handleTypeChange}
+                    skills={skills} setSkills={setSkills}
+                    bio={bio} setBio={setBio}
+                    totalSteps={TOTAL_STEPS}
+                    guided={form}
+                />
+            );
+            case 4: return isCL ? (
+                <CLStep2Visual
+                    data={clData}
+                    update={updateCL}
+                    deferUpload
+                    onNext={forward}
+                    onSkip={forward}
+                />
+            ) : (
+                <Step5Media
+                    photos={photos} setPhotos={setPhotos}
+                    avatar={avatar} setAvatar={setAvatar}
+                    videoAssets={videoAssets} setVideoAssets={setVideoAssets}
+                    uploading={loading}
+                    totalSteps={TOTAL_STEPS}
+                />
+            );
+            case 5: return (
+                <CLStep3About {...company} onNext={forward} onSkip={forward} />
+            );
+            default: return (
+                <CLStep4Details {...company} onFinish={submitCLRegistration} onSkip={submitCLRegistration} saving={loading} />
+            );
+        }
+    };
+    const onScreen: Guided | undefined = guided
+        // Not while Continue is checking: the step would move on under the sheet.
+        ? { at: 'screen', open: (name) => { if (!loading) sheet.openAt(name); } }
+        : undefined;
+
     return (
         <AccentProvider role={roleKey}>
-        <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
+        <SafeAreaView
+            ref={screenRef}
+            style={{ flex: 1, backgroundColor: C.bg }}
+            // Screen readers skip the screen behind the open sheet (Android, then iPhone).
+            importantForAccessibility={sheet.open ? 'no-hide-descendants' : 'auto'}
+            accessibilityElementsHidden={sheet.open}
+        >
             <Stack.Screen options={{ animation: entering ? 'none' : 'default', gestureEnabled: false }} />
             {/* Nav row: back button + pill/dot progress */}
             <View style={styles.header}>
@@ -536,42 +721,14 @@ export default function RegisterScreen() {
             </View>
 
             {showCLSteps ? (
-                /* CL steps 3-6: each component owns its layout and CTA */
-                <Animated.View style={[{ flex: 1 }, contentStyle]}>
-                    {stepIdx === 3 && (
-                        <CLStep1Identity
-                            data={clData}
-                            update={updateCL}
-                            onNext={() => animateToStep(4)}
-                        />
-                    )}
-                    {stepIdx === 4 && (
-                        <CLStep2Visual
-                            data={clData}
-                            update={updateCL}
-                            deferUpload
-                            onNext={() => animateToStep(5)}
-                            onSkip={() => animateToStep(5)}
-                        />
-                    )}
-                    {stepIdx === 5 && (
-                        <CLStep3About
-                            data={clData}
-                            update={updateCL}
-                            onNext={() => animateToStep(6)}
-                            onSkip={() => animateToStep(6)}
-                        />
-                    )}
-                    {stepIdx === 6 && (
-                        <CLStep4Details
-                            data={clData}
-                            update={updateCL}
-                            onFinish={submitCLRegistration}
-                            onSkip={submitCLRegistration}
-                            saving={loading}
-                        />
-                    )}
-                </Animated.View>
+                /* CL steps 3-6: each component owns its layout and CTA. Clipped: the slide-in
+                   would otherwise widen the page on a phone browser, which then reads as an
+                   open keyboard under the sheet. */
+                <View style={{ flex: 1, overflow: 'hidden' }}>
+                    <Animated.View style={[{ flex: 1 }, contentStyle]}>
+                        {stepForm(onScreen)}
+                    </Animated.View>
+                </View>
             ) : (
                 /* Shared steps (0-2) + artist steps (3-4) */
                 <>
@@ -581,48 +738,7 @@ export default function RegisterScreen() {
                         showsVerticalScrollIndicator={false}
                     >
                         <Animated.View style={[{ paddingTop: 16, paddingBottom: 32 }, contentStyle]}>
-                            {stepIdx === 0 && (
-                                <Step1Credentials
-                                    email={email} setEmail={setEmail}
-                                    password={password} setPassword={setPassword}
-                                    onClear={() => setStepError(null)}
-                                />
-                            )}
-                            {stepIdx === 1 && (
-                                <Step2Identity
-                                    fullName={fullName} setFullName={setFullName}
-                                    stageName={stageName} setStageName={setStageName}
-                                    phoneNumber={phoneNumber} setPhoneNumber={setPhoneNumber}
-                                    onClear={() => setStepError(null)}
-                                    totalSteps={TOTAL_STEPS}
-                                />
-                            )}
-                            {stepIdx === 2 && (
-                                <Step3DOB
-                                    dob={dob} setDob={setDob}
-                                    ageYears={ageYears} isMinor={isMinor}
-                                    onClear={() => setStepError(null)}
-                                    totalSteps={TOTAL_STEPS}
-                                />
-                            )}
-                            {!isCL && stepIdx === 3 && (
-                                <Step4ArtistProfile
-                                    artistType={artistType}
-                                    onTypeChange={handleTypeChange}
-                                    skills={skills} setSkills={setSkills}
-                                    bio={bio} setBio={setBio}
-                                    totalSteps={TOTAL_STEPS}
-                                />
-                            )}
-                            {!isCL && stepIdx === 4 && (
-                                <Step5Media
-                                    photos={photos} setPhotos={setPhotos}
-                                    avatar={avatar} setAvatar={setAvatar}
-                                    videoAssets={videoAssets} setVideoAssets={setVideoAssets}
-                                    uploading={loading}
-                                    totalSteps={TOTAL_STEPS}
-                                />
-                            )}
+                            {stepForm(onScreen)}
                         </Animated.View>
 
                         {stepError && (
@@ -716,11 +832,29 @@ export default function RegisterScreen() {
                 />
             )}
         </SafeAreaView>
+        {guided && Platform.OS === 'web' && (
+            <TextInput ref={keeper} testID="keyboard-hold" value="" style={styles.keeper}
+                tabIndex={-1} accessibilityLabel="Loading the next question" />
+        )}
+        {/* Outside the safe area, so the scrim covers the whole screen. */}
+        {guided && questions.length > 0 && (
+            <GuidedSheet key={stepIdx} sheet={sheet} step={stepIdx + 1}>
+                {stepForm({
+                    at: 'sheet',
+                    current: sheet.question!.name,
+                    inputProps: sheet.inputProps,
+                    next: sheet.next,
+                    advance: sheet.advance,
+                })}
+            </GuidedSheet>
+        )}
         </AccentProvider>
     );
 }
 
 const styles = StyleSheet.create({
+    // Unseen. 16px so iPhone Safari does not zoom when it takes focus.
+    keeper: { position: 'absolute', top: 0, left: 0, width: 1, height: 1, opacity: 0, fontSize: 16 },
     header: {
         flexDirection: 'row',
         alignItems: 'center',

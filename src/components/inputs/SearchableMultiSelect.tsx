@@ -34,9 +34,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   View, Text, Pressable, TextInput, ScrollView, StyleSheet,
-  Modal, KeyboardAvoidingView, Platform, useWindowDimensions,
+  Modal, KeyboardAvoidingView, Platform, useWindowDimensions, type TextInputProps,
 } from 'react-native';
 import { ChevronDown, Search, Check, X, Plus } from 'lucide-react-native';
+import { useWebKeyboardInset } from '@/hooks/useWebKeyboardInset';
 
 export type MultiSelectOption = { value: string; label: string };
 
@@ -70,6 +71,7 @@ export function SearchableMultiSelect({
   single = false,
   maxLength,
   accessibilityLabel,
+  embedded,
 }: {
   /** Currently-selected option values. */
   selected: string[];
@@ -102,26 +104,27 @@ export function SearchableMultiSelect({
   maxLength?: number;
   /** Screen-reader name of a `single` field. */
   accessibilityLabel?: string;
+  /**
+   * No field and no pop-up: the picks, the search box and the list sit where they are placed
+   * (the guided sign-up sheet). The list is drawn only while `active`.
+   */
+  embedded?: {
+    active: boolean;
+    inputProps: Partial<TextInputProps> & { ref?: React.Ref<TextInput> };
+    /** Enter on an empty search box. */
+    onEnterEmpty?: () => void;
+  };
 }) {
   const { height: winH } = useWindowDimensions();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const labelOf = (v: string) => options.find((o) => o.value === v)?.label ?? v;
+  // A list left behind starts fresh when it comes back.
+  const active = embedded?.active;
+  useEffect(() => { if (active === false) setQ(''); }, [active]);
 
-  // Web only: the browser soft keyboard isn't a native Keyboard event, so read how
-  // much the visual viewport shrank and lift the sheet by that much. iOS uses
-  // KeyboardAvoidingView and Android resizes its window, so both stay at kb = 0.
-  const [kb, setKb] = useState(0);
-  useEffect(() => {
-    if (!overlay || Platform.OS !== 'web') return;
-    const vv = typeof window !== 'undefined' ? (window as any).visualViewport : null;
-    if (!vv) return;
-    const onVV = () => setKb(Math.max(0, window.innerHeight - vv.height - vv.offsetTop));
-    vv.addEventListener('resize', onVV);
-    vv.addEventListener('scroll', onVV);
-    onVV();
-    return () => { vv.removeEventListener('resize', onVV); vv.removeEventListener('scroll', onVV); };
-  }, [overlay]);
+  // Web only: how much the browser's soft keyboard covers, to lift the sheet by.
+  const kb = useWebKeyboardInset(overlay);
 
   // Custom-added values (selected but NOT in the curated options) surface as pills
   // at the TOP of the list, newest first — so adding one gives immediate in-sheet
@@ -158,7 +161,8 @@ export function SearchableMultiSelect({
   // that name, else a custom value. On a multi-select it never unpicks.
   const submit = () => {
     const t = customValue.toLowerCase();
-    if (!t || !(single || allowCustom)) return;
+    if (!t) { embedded?.onEnterEmpty?.(); return; }
+    if (!(single || allowCustom)) return;
     const hit = allOptions.find((o) => o.value.toLowerCase() === t || o.label.toLowerCase() === t);
     if (!hit && !allowCustom) return;
     const v = hit ? hit.value : customValue;
@@ -175,6 +179,7 @@ export function SearchableMultiSelect({
       <View style={s.search}>
         <Search size={15} color={C.t3} />
         <TextInput
+          {...embedded?.inputProps}
           testID="msms-search"
           value={q}
           onChangeText={setQ}
@@ -185,8 +190,8 @@ export function SearchableMultiSelect({
           onSubmitEditing={submit}
         />
       </View>
-      <ScrollView
-        style={{ maxHeight: pillsMaxH }}
+      {(!embedded || embedded.active) && <ScrollView
+        style={embedded ? s.embeddedList : { maxHeight: pillsMaxH }}
         contentContainerStyle={rows ? null : s.opts}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -232,9 +237,36 @@ export function SearchableMultiSelect({
             );
           })
         )}
-      </ScrollView>
+      </ScrollView>}
     </>
   );
+
+  // Tapping a chip (or its ×) removes just that value; it does not open the panel.
+  const chip = (v: string) => (
+    <Pressable
+      key={v}
+      style={[s.chip, accent && { backgroundColor: accent.base, borderColor: accent.base }]}
+      onPress={() => onToggle(v)}
+      hitSlop={4}
+    >
+      <Text style={[s.chipTxt, accent && { color: accent.on }]}>{labelOf(v)}</Text>
+      <X size={12} color={accent?.on ?? C.orange} />
+    </Pressable>
+  );
+
+  if (embedded) {
+    return (
+      <View style={s.embedded}>
+        {/* A fixed height, so ticking never moves the list under the finger. */}
+        {!single && (
+          <ScrollView style={s.picks} contentContainerStyle={s.opts} keyboardShouldPersistTaps="handled">
+            {selected.length === 0 ? <Text style={s.empty}>Nothing picked yet.</Text> : embedded.active && selected.map(chip)}
+          </ScrollView>
+        )}
+        {panelBody}
+      </View>
+    );
+  }
 
   return (
     <View>
@@ -251,18 +283,7 @@ export function SearchableMultiSelect({
         ) : single ? (
           <Text style={s.value} numberOfLines={1}>{labelOf(selected[0])}</Text>
         ) : (
-          selected.map((v) => (
-            // Tapping a chip (or its ×) removes just that value; it does not open the panel.
-            <Pressable
-              key={v}
-              style={[s.chip, accent && { backgroundColor: accent.base, borderColor: accent.base }]}
-              onPress={() => onToggle(v)}
-              hitSlop={4}
-            >
-              <Text style={[s.chipTxt, accent && { color: accent.on }]}>{labelOf(v)}</Text>
-              <X size={12} color={accent?.on ?? C.orange} />
-            </Pressable>
-          ))
+          selected.map(chip)
         )}
         <View style={[s.caret, open && { transform: [{ rotate: '180deg' }] }]}>
           <ChevronDown size={18} color={open ? accent?.border ?? C.orange : C.t3} />
@@ -311,6 +332,9 @@ const s = StyleSheet.create({
     position: 'relative',
   },
   fieldOpen: { borderColor: C.orangeOpen },
+  embedded: { flexShrink: 1 },
+  picks: { flexGrow: 0, flexShrink: 0, height: 60, marginBottom: 8 },
+  embeddedList: { flexGrow: 0, flexShrink: 1, maxHeight: 264 },
   ph: { fontFamily: F.body, fontSize: 13, color: C.t3 },
   value: { flexShrink: 1, fontFamily: F.body, fontSize: 14, color: C.cream },
   chip: {

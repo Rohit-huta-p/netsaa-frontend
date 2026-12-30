@@ -9,4 +9,6 @@ export interface DatePickerInputProps {
     maximumDate?: Date
     placeholder?: string
     required?: boolean
+    /** Typed input only: the day box, for moving focus to it. */
+    dayInputRef?: (node: import("react-native").TextInput | null) => void
 }

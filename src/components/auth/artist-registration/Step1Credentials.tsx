@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Mail, Lock } from 'lucide-react-native';
-import { StepHeader, Field, RK, RK_FONT } from '@/components/auth/register-kit';
+import { StepHeader, RK, RK_FONT } from '@/components/auth/register-kit';
+import { GuidedField, type Guided } from '@/components/auth/guided/GuidedField';
 
 interface Props {
     email: string;
@@ -9,14 +10,19 @@ interface Props {
     password: string;
     setPassword: (v: string) => void;
     onClear: () => void;
+    /** Set in the guided sign-up: these are the sheet's inputs, or the screen behind it. */
+    guided?: Guided;
 }
 
-export function Step1Credentials({ email, setEmail, password, setPassword, onClear }: Props) {
+export function Step1Credentials({ email, setEmail, password, setPassword, onClear, guided }: Props) {
+    const inSheet = guided?.at === 'sheet';
     return (
         <View>
-            <StepHeader eyebrow="CREATE ACCOUNT" title="Let's start" sub="Use an email you check regularly." />
+            {!inSheet && <StepHeader eyebrow="CREATE ACCOUNT" title="Let's start" sub="Use an email you check regularly." />}
 
-            <Field
+            <GuidedField
+                guided={guided}
+                name="email"
                 label="EMAIL"
                 value={email}
                 onChangeText={(v) => { setEmail(v); onClear(); }}
@@ -26,7 +32,9 @@ export function Step1Credentials({ email, setEmail, password, setPassword, onCle
                 autoComplete="email"
                 icon={<Mail size={16} color={RK.muted} />}
             />
-            <Field
+            <GuidedField
+                guided={guided}
+                name="password"
                 label="PASSWORD"
                 value={password}
                 onChangeText={(v) => { setPassword(v); onClear(); }}
@@ -34,9 +42,11 @@ export function Step1Credentials({ email, setEmail, password, setPassword, onCle
                 secureTextEntry
                 icon={<Lock size={16} color={RK.muted} />}
             />
-            <Text style={styles.legal}>
-                By continuing, you agree to the NETSA Terms of Service and Privacy Policy.
-            </Text>
+            {!inSheet && (
+                <Text style={styles.legal}>
+                    By continuing, you agree to the NETSA Terms of Service and Privacy Policy.
+                </Text>
+            )}
         </View>
     );
 }

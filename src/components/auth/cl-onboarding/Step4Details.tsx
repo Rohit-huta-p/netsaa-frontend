@@ -6,8 +6,9 @@ import {
 } from 'react-native';
 import type { CLOFormData } from '@/types/clOnboarding';
 import {
-  AccentProvider, StepHeader, Field, PrimaryButton, RK, RK_FONT,
+  AccentProvider, StepHeader, PrimaryButton, RK, RK_FONT,
 } from '@/components/auth/register-kit';
+import { GuidedField, type Guided } from '@/components/auth/guided/GuidedField';
 
 interface Props {
   data: CLOFormData;
@@ -15,9 +16,67 @@ interface Props {
   onFinish: () => Promise<void>;
   onSkip: () => Promise<void>;
   saving: boolean;
+  guided?: Guided;
 }
 
-export default function Step4Details({ data, update, onFinish, onSkip, saving }: Props) {
+export default function Step4Details({ data, update, onFinish, onSkip, saving, guided }: Props) {
+  const fields = (
+    <>
+      <GuidedField
+        guided={guided}
+        name="website"
+        label="WEBSITE"
+        value={data.organizationWebsite}
+        onChangeText={v => update({ organizationWebsite: v })}
+        placeholder="https://yourcompany.com"
+        autoCapitalize="none"
+        keyboardType="url"
+        returnKeyType="done"
+      />
+
+      <GuidedField
+        guided={guided}
+        name="years"
+        label="YEARS ACTIVE"
+        value={data.yearsInBusiness}
+        onChangeText={v => update({ yearsInBusiness: v.replace(/\D/g, '') })}
+        placeholder="e.g. 5"
+        keyboardType="number-pad"
+        returnKeyType="done"
+        maxLength={2}
+        helper="How many years has the company been active?"
+      />
+
+      <GuidedField
+        guided={guided}
+        name="team"
+        label="TEAM SIZE"
+        value={data.teamSize}
+        onChangeText={v => update({ teamSize: v.replace(/\D/g, '') })}
+        placeholder="e.g. 12"
+        keyboardType="number-pad"
+        returnKeyType="done"
+        maxLength={4}
+        helper="Full-time + regular freelancers you work with"
+      />
+
+      <GuidedField
+        guided={guided}
+        name="instagram"
+        label="INSTAGRAM"
+        prefix="@"
+        value={data.instagramHandle ?? ''}
+        onChangeText={v => update({ instagramHandle: v.replace(/^@+/, '') })}
+        placeholder="yourhandle"
+        autoCapitalize="none"
+        autoCorrect={false}
+        returnKeyType="done"
+      />
+    </>
+  );
+  // In the guided sheet: just the four answers, never the Finish button.
+  if (guided?.at === 'sheet') return fields;
+
   return (
     <AccentProvider role="creative_lead">
       <KeyboardAvoidingView
@@ -36,48 +95,7 @@ export default function Step4Details({ data, update, onFinish, onSkip, saving }:
             sub="Optional — but they help build trust with artists and hirers."
           />
 
-          <Field
-            label="WEBSITE"
-            value={data.organizationWebsite}
-            onChangeText={v => update({ organizationWebsite: v })}
-            placeholder="https://yourcompany.com"
-            autoCapitalize="none"
-            keyboardType="url"
-            returnKeyType="done"
-          />
-
-          <Field
-            label="YEARS ACTIVE"
-            value={data.yearsInBusiness}
-            onChangeText={v => update({ yearsInBusiness: v.replace(/\D/g, '') })}
-            placeholder="e.g. 5"
-            keyboardType="number-pad"
-            returnKeyType="done"
-            maxLength={2}
-            helper="How many years has the company been active?"
-          />
-
-          <Field
-            label="TEAM SIZE"
-            value={data.teamSize}
-            onChangeText={v => update({ teamSize: v.replace(/\D/g, '') })}
-            placeholder="e.g. 12"
-            keyboardType="number-pad"
-            returnKeyType="done"
-            maxLength={4}
-            helper="Full-time + regular freelancers you work with"
-          />
-
-          <Field
-            label="INSTAGRAM"
-            prefix="@"
-            value={data.instagramHandle ?? ''}
-            onChangeText={v => update({ instagramHandle: v.replace(/^@+/, '') })}
-            placeholder="yourhandle"
-            autoCapitalize="none"
-            autoCorrect={false}
-            returnKeyType="done"
-          />
+          {fields}
 
           <View style={{ height: 80 }} />
         </ScrollView>

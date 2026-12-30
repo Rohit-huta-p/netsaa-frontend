@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render, waitFor, act } from '@testing-library/react-native';
-import { ScrollView, StyleSheet } from 'react-native';
+import { Alert, ScrollView, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const mockSampleGig = {
@@ -45,8 +45,10 @@ jest.mock('@/hooks/usePayments', () => ({
 jest.mock('@/components/gigs/applications/HireConfirmModal', () => ({
     HireConfirmModal: () => null,
 }));
-jest.mock('@/features/team/ContactActionSheet', () => ({
-    ContactActionSheet: () => null,
+const mockCreateConversation = jest.fn();
+jest.mock('@/services/conversationService', () => ({
+    __esModule: true,
+    default: { createConversation: (...a: any[]) => mockCreateConversation(...a) },
 }));
 // MobileTabBar imports expo-linear-gradient (ESM-only) — stub the hook so
 // the bottom-nav offset wiring doesn't drag native bindings into the test.
@@ -135,6 +137,34 @@ describe('HirerGigHub', () => {
         expect(getByText('Meera')).toBeTruthy();
         expect(queryByText('Priya')).toBeNull();
         await act(async () => {});
+    });
+
+    describe('Message on a hired artist', () => {
+        const tapMessage = async (times = 1) => {
+            const { getByText, getByLabelText } = render(<HirerGigHub gigId="g1" />);
+            fireEvent.press(getByText('Hired'));
+            await act(async () => {
+                for (let i = 0; i < times; i++) fireEvent.press(getByLabelText('Message Priya'));
+            });
+        };
+
+        it('opens the chat with them, once, even on a double tap', async () => {
+            mockCreateConversation.mockReset().mockResolvedValue({ _id: 'conv1' });
+            await tapMessage(2);
+            expect(mockCreateConversation).toHaveBeenCalledTimes(1);
+            expect(mockCreateConversation).toHaveBeenCalledWith('u1');
+            expect(mockPush).toHaveBeenCalledTimes(1);
+            expect(mockPush).toHaveBeenCalledWith('/(app)/inbox?c=conv1');
+        });
+
+        it('says so when the chat cannot be opened', async () => {
+            const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+            mockCreateConversation.mockReset().mockRejectedValue(new Error('offline'));
+            await tapMessage();
+            expect(alert).toHaveBeenCalledWith('Could not open the chat', expect.any(String));
+            expect(mockPush).not.toHaveBeenCalled();
+            alert.mockRestore();
+        });
     });
 
     it('switching to the Hired stage reveals the cast', async () => {

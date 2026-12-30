@@ -263,7 +263,7 @@ export const GigApplyModal: React.FC<GigApplyModalProps> = ({
                                 </View>
                                 <Text style={styles.okTitle}>Application sent</Text>
                                 <Text style={styles.okBody}>
-                                    {hirerFirst || 'The hirer'} will review it and you'll be notified the moment they respond. Pick it up anytime in your chats.
+                                    {hirerFirst || 'The hirer'} will review it and you'll be notified the moment they respond. Track it on Home, under “What you're in”.
                                 </Text>
                                 <TouchableOpacity testID="apply-success-done" onPress={resetAndClose} activeOpacity={0.85} style={styles.okBtn}>
                                     <Text style={styles.okBtnTxt}>Done</Text>

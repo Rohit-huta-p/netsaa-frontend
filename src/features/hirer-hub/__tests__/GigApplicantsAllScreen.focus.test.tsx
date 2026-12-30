@@ -36,8 +36,8 @@ const applicant = (id: string, city: string, name: string) => ({
 jest.mock('../hooks/useGigHubData', () => ({ useGigHubData: () => mockHub }));
 jest.mock('../hooks/useGigApplicantActions', () => ({
   useGigApplicantActions: () => ({
-    profileModal: null, pulseId: null, hireTarget: null, contactTarget: null, removeTarget: null,
-    setHireTarget: jest.fn(), setContactTarget: jest.fn(), setRemoveTarget: jest.fn(), closeProfileModal: jest.fn(),
+    profileModal: null, pulseId: null, hireTarget: null, removeTarget: null,
+    setHireTarget: jest.fn(), setRemoveTarget: jest.fn(), closeProfileModal: jest.fn(),
     findApplication: jest.fn(), openProfileModal: (...a: any[]) => mockOpenProfile(...a), openFullProfile: jest.fn(),
     handleQuickHire: jest.fn(), handleQuickReject: jest.fn(), handleUndoPass: jest.fn(), handleQuickShortlist: jest.fn(),
     handleMessageApplicant: jest.fn(), handleShareApplicant: jest.fn(), handleRemoveHire: jest.fn(), confirmRemoveHire: jest.fn(),

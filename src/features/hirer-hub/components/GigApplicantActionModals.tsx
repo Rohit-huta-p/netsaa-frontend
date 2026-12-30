@@ -1,15 +1,14 @@
 // src/features/hirer-hub/components/GigApplicantActionModals.tsx
 //
-// Renders the four applicant-action surfaces bound to a useGigApplicantActions
-// controller: the swipeable profile modal + the Hire / Contact / Remove-hire
-// sheets. Mounted by both HirerGigHub and the "See all" screen so the two share
+// Renders the applicant-action surfaces bound to a useGigApplicantActions
+// controller: the swipeable profile modal + the Hire / Remove-hire sheets.
+// Mounted by both HirerGigHub and the "See all" screen so the two share
 // identical behavior (close-then-confirm Hire/Remove avoids nested-Modal flake
 // on iOS; Pass/Shortlist mutate and the modal auto-advances).
 
 import React from 'react';
 import { ApplicantProfileModal } from './ApplicantProfileModal';
 import { HireConfirmModal } from '@/components/gigs/applications/HireConfirmModal';
-import { ContactActionSheet } from '@/features/team/ContactActionSheet';
 import { RemoveHireSheet } from './RemoveHireSheet';
 import type { GigApplicantActions } from '../hooks/useGigApplicantActions';
 
@@ -30,8 +29,8 @@ export function GigApplicantActionModals({ actions, gig, data }: Props) {
                     onClose={actions.closeProfileModal}
                     onPass={actions.handleQuickReject}
                     onShortlist={actions.handleQuickShortlist}
-                    // Hire / Remove / Message close the modal first, then open
-                    // their own confirm sheet (avoids nested-Modal flake on iOS).
+                    // Hire / Remove / Message close the modal first, then open their
+                    // own confirm sheet or the chat (avoids nested-Modal flake on iOS).
                     onHire={(id) => { actions.closeProfileModal(); actions.handleQuickHire(id); }}
                     onMessage={(id) => { actions.closeProfileModal(); actions.handleMessageApplicant(id); }}
                     onRemove={(id) => { actions.closeProfileModal(); actions.handleRemoveHire(id); }}
@@ -44,11 +43,6 @@ export function GigApplicantActionModals({ actions, gig, data }: Props) {
                 application={actions.hireTarget ?? { _id: '', artistId: '', artistSnapshot: undefined }}
                 onClose={() => actions.setHireTarget(null)}
                 onHired={() => actions.setHireTarget(null)}
-            />
-            <ContactActionSheet
-                visible={!!actions.contactTarget}
-                onClose={() => actions.setContactTarget(null)}
-                target={actions.contactTarget}
             />
             <RemoveHireSheet
                 visible={!!actions.removeTarget}

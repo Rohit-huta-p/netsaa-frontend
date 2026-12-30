@@ -1,15 +1,15 @@
-import React, { createContext, useCallback, useContext, useRef, useState } from 'react';
-import { Modal, View, Text, Pressable, Platform, Alert } from 'react-native';
+import React, { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
+import { Modal, View, Text, Pressable, Platform, Alert, type AlertButton } from 'react-native';
 
 /**
- * App-wide confirm dialog. Same API on web and native; different renderer per platform.
+ * App-wide confirm dialog, and a working `Alert.alert` for the web.
  *
  * WHY: react-native-web's `Alert` is a no-op (`Alert.alert` does literally nothing on
- * web), so the usual `Alert.alert(title, msg, [buttons])` confirm never appears on
- * netsaa.com and any action gated behind a button silently no-ops. On WEB this renders
- * a real branded <Modal>; on NATIVE, where Alert.alert works and presents reliably over
- * any open modal, confirm() delegates to the OS Alert (see confirm() below). See memory
- * `netsa-rnw-alert-gotcha`.
+ * web), so error messages never appeared on netsaa.com and anything behind an alert
+ * button silently stalled. On WEB the provider replaces `Alert.alert` with a branded
+ * <Modal>, so every existing call works unchanged. On NATIVE it stays the OS Alert,
+ * which presents reliably over any open modal; a second RN <Modal> from the app root
+ * can fail to appear over a host <Modal> on iOS. See memory `netsa-rnw-alert-gotcha`.
  *
  * Usage (component OR hook):
  *   const confirm = useConfirm();
@@ -27,7 +27,7 @@ export interface ConfirmOptions {
   /** Red confirm button for genuinely destructive actions (delete/remove/block). */
   destructive?: boolean;
   /** Acknowledge/message mode: one OK button, no Cancel; the promise always
-   *  resolves true. Use to surface errors or info on web, where RNW's Alert is inert. */
+   *  resolves true. */
   alert?: boolean;
 }
 
@@ -45,98 +45,120 @@ const ORANGE = '#FF6B35';
 const ORANGE_INK = '#1A0D06';
 const RED = '#EF4444';
 
-/**
- * Confirm used (a) on NATIVE by the provider itself — Alert.alert works on native and
- * presents over any open modal — and (b) as the fallback when no <ConfirmProvider> is
- * mounted (e.g. an isolated unit test). web → window.confirm (RNW's Alert is a no-op);
- * native → the OS Alert. In the real app on WEB, the provider upgrades this to the
- * branded <Modal>.
- */
-const fallbackConfirm: ConfirmFn = (opts) =>
+/** Ask through Alert.alert: the OS dialog on native, the <Modal> below on web. */
+const confirm: ConfirmFn = (opts) =>
   new Promise<boolean>((resolve) => {
-    if (Platform.OS === 'web') {
-      const msg = [opts.title, opts.body].filter(Boolean).join('\n\n');
-      if (opts.alert) {
-        if (typeof window !== 'undefined' && typeof window.alert === 'function') window.alert(msg);
-        resolve(true);
-        return;
-      }
-      resolve(typeof window !== 'undefined' && typeof window.confirm === 'function' ? window.confirm(msg) : true);
-      return;
-    }
-    if (opts.alert) {
-      Alert.alert(opts.title, opts.body, [{ text: opts.confirmLabel ?? 'OK', onPress: () => resolve(true) }]);
-      return;
-    }
-    Alert.alert(opts.title, opts.body, [
-      { text: opts.cancelLabel ?? 'Cancel', style: 'cancel', onPress: () => resolve(false) },
-      { text: opts.confirmLabel ?? 'Confirm', style: opts.destructive ? 'destructive' : 'default', onPress: () => resolve(true) },
-    ]);
+    Alert.alert(
+      opts.title,
+      opts.body,
+      opts.alert
+        ? [{ text: opts.confirmLabel ?? 'OK', onPress: () => resolve(true) }]
+        : [
+            { text: opts.cancelLabel ?? 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+            { text: opts.confirmLabel ?? 'Confirm', style: opts.destructive ? 'destructive' : 'default', onPress: () => resolve(true) },
+          ],
+    );
   });
 
+/**
+ * Used when no <ConfirmProvider> is mounted (e.g. an isolated unit test). There web has
+ * no working Alert, so it falls back to the browser's own dialogs.
+ */
+const fallbackConfirm: ConfirmFn = async (opts) => {
+  if (Platform.OS !== 'web') return confirm(opts);
+  const msg = [opts.title, opts.body].filter(Boolean).join('\n\n');
+  if (opts.alert) {
+    if (typeof window !== 'undefined' && typeof window.alert === 'function') window.alert(msg);
+    return true;
+  }
+  return typeof window !== 'undefined' && typeof window.confirm === 'function' ? window.confirm(msg) : true;
+};
+
+interface WebAlert {
+  id: number;
+  title: string;
+  body: string;
+  buttons: AlertButton[];
+}
+
+/** API messages reach alerts unchecked, and rendering an object would crash the whole app. */
+const asText = (value: unknown) => (value == null ? '' : String(value));
+
+const BUTTON = {
+  cancel: { bg: SURFACE, ink: TEXT_0 },
+  destructive: { bg: RED, ink: '#fff' },
+  default: { bg: ORANGE, ink: ORANGE_INK },
+};
+
 export function ConfirmProvider({ children }: { children: React.ReactNode }) {
-  const [opts, setOpts] = useState<ConfirmOptions | null>(null);
-  const resolver = useRef<((v: boolean) => void) | null>(null);
+  // Web only. Alerts wait their turn, so one that lands while another is open is not lost.
+  const [queue, setQueue] = useState<WebAlert[]>([]);
+  const lastId = useRef(0);
 
-  const confirm = useCallback<ConfirmFn>((options) => {
-    // Native (iOS/Android): use the OS Alert, not this root-mounted <Modal>. A second
-    // RN <Modal> presented from the app root can fail to appear over an already-open
-    // host <Modal> on iOS (e.g. ProfileEditModal, or MediaPickerBottomSheet's
-    // presentationStyle="pageSheet") — the branded dialog never shows and this promise
-    // never resolves, hanging the action. Alert.alert renders reliably over any modal
-    // on native. The <Modal> below is purely the WEB fix: RNW's Alert is a no-op on
-    // web, so a buttoned Alert.alert never shows there. See memory `netsa-rnw-alert-gotcha`.
-    if (Platform.OS !== 'web') return fallbackConfirm(options);
-    return new Promise<boolean>((resolve) => {
-      resolver.current = resolve;
-      setOpts(options);
-    });
+  // Layout effect: in place before any screen's own effects can raise an alert.
+  useLayoutEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const original = Alert.alert;
+    Alert.alert = (title, message, buttons) => {
+      const alert: WebAlert = {
+        id: ++lastId.current,
+        title: asText(title),
+        body: asText(message),
+        buttons: buttons?.length ? buttons : [{ text: 'OK' }],
+      };
+      setQueue((q) => [...q, alert]);
+    };
+    return () => {
+      Alert.alert = original;
+    };
   }, []);
 
-  const settle = useCallback((result: boolean) => {
-    const r = resolver.current;
-    resolver.current = null;
-    setOpts(null);
-    r?.(result);
-  }, []);
+  const current: WebAlert | undefined = queue[0];
 
-  const destructive = !!opts?.destructive;
+  const close = (button: AlertButton) => {
+    setQueue((q) => q.filter((a) => a !== current));
+    button.onPress?.();
+  };
+
+  // Escape. A lone button still runs, because the next step may hang on it.
+  const dismiss = () => {
+    const button = current.buttons.length === 1 ? current.buttons[0] : current.buttons.find((b) => b.style === 'cancel');
+    if (button) close(button);
+  };
+
+  const stacked = !!current && current.buttons.length > 2;
 
   return (
     <ConfirmContext.Provider value={confirm}>
       {children}
-      {/* Web only: on native, confirm() returns early via fallbackConfirm (OS Alert)
-          and never sets `opts`, so this never mounts. Rendered CONDITIONALLY — not
-          `<Modal visible={!!opts}>` — so react-native-web mounts the Modal's <body>
-          portal FRESH each time the dialog opens, appended AFTER any host Modal's
-          portal (e.g. ProfileEditModal, MediaViewer). Every RNW Modal shares the same
-          zIndex (9999), so stacking is decided by portal DOM order; a perpetually-
-          mounted confirm would sit BEHIND a host Modal opened later — invisible and
-          unclickable on web. Fresh-on-open guarantees it mounts last, on top. See
-          memory `netsa-rnw-alert-gotcha`. */}
-      {opts ? (
-        <Modal visible animationType="fade" transparent onRequestClose={() => settle(false)}>
+      {/* Rendered CONDITIONALLY and keyed per alert — not `<Modal visible={!!current}>` —
+          so react-native-web mounts the Modal's <body> portal FRESH each time, appended
+          AFTER any host Modal's portal (e.g. ProfileEditModal, MediaViewer). Every RNW
+          Modal shares the same zIndex (9999), so stacking is decided by portal DOM order;
+          a perpetually-mounted dialog would sit BEHIND a host Modal opened later —
+          invisible and unclickable. See memory `netsa-rnw-alert-gotcha`. */}
+      {current ? (
+        <Modal key={current.id} visible animationType="fade" transparent onRequestClose={dismiss}>
           <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }}>
             <View style={{ backgroundColor: BG, borderRadius: 16, borderWidth: 1, borderColor: HAIRLINE, padding: 24, width: '100%', maxWidth: 340, gap: 16 }}>
-              <Text className="font-serif" style={{ color: TEXT_0, fontSize: 20, lineHeight: 24 }}>{opts?.title}</Text>
-              {opts?.body ? (
-                <Text className="font-outfit" style={{ color: TEXT_2, fontSize: 14.5, lineHeight: 21 }}>{opts.body}</Text>
+              <Text className="font-serif" style={{ color: TEXT_0, fontSize: 20, lineHeight: 24 }}>{current.title}</Text>
+              {current.body ? (
+                <Text className="font-outfit" style={{ color: TEXT_2, fontSize: 14.5, lineHeight: 21 }}>{current.body}</Text>
               ) : null}
-              <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
-                {!opts?.alert ? (
-                  <Pressable
-                    onPress={() => settle(false)}
-                    style={{ flex: 1, height: 48, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: SURFACE, borderWidth: 1, borderColor: HAIRLINE }}
-                  >
-                    <Text className="font-outfit" style={{ color: TEXT_0, fontWeight: '600', fontSize: 14 }}>{opts?.cancelLabel ?? 'Cancel'}</Text>
-                  </Pressable>
-                ) : null}
-                <Pressable
-                  onPress={() => settle(true)}
-                  style={{ flex: 1, height: 48, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: destructive ? RED : ORANGE }}
-                >
-                  <Text className="font-outfit" style={{ color: destructive ? '#fff' : ORANGE_INK, fontWeight: '700', fontSize: 14 }}>{opts?.confirmLabel ?? (opts?.alert ? 'OK' : 'Confirm')}</Text>
-                </Pressable>
+              <View style={{ flexDirection: stacked ? 'column' : 'row', gap: 10, marginTop: 4 }}>
+                {current.buttons.map((button, i) => {
+                  const look = BUTTON[button.style ?? 'default'];
+                  return (
+                    <Pressable
+                      key={i}
+                      onPress={() => close(button)}
+                      accessibilityRole="button"
+                      style={{ flex: stacked ? undefined : 1, height: 48, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: look.bg, borderWidth: button.style === 'cancel' ? 1 : 0, borderColor: HAIRLINE }}
+                    >
+                      <Text className="font-outfit" style={{ color: look.ink, fontWeight: button.style === 'cancel' ? '600' : '700', fontSize: 14 }}>{button.text ?? 'OK'}</Text>
+                    </Pressable>
+                  );
+                })}
               </View>
             </View>
           </View>

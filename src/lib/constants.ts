@@ -122,3 +122,11 @@ export const EVENT_EDIT_IN_PREVIEW =
 export const LANDING_HERO_V2 =
   process.env.EXPO_PUBLIC_LANDING_HERO_V2 === '1' ||
   process.env.EXPO_PUBLIC_LANDING_HERO_V2 === 'true';
+
+/**
+ * Guided sign-up: sign-up asks one question at a time in a bottom sheet
+ * (src/components/auth/guided/). Ships OFF until you turn it on: EXPO_PUBLIC_GUIDED_SIGNUP=1.
+ */
+export const GUIDED_SIGNUP_ENABLED =
+  process.env.EXPO_PUBLIC_GUIDED_SIGNUP === '1' ||
+  process.env.EXPO_PUBLIC_GUIDED_SIGNUP === 'true';

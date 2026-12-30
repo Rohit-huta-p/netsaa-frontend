@@ -7,14 +7,16 @@ import {
 import { SearchableMultiSelect } from '@/components/inputs/SearchableMultiSelect';
 import type { CLOFormData } from '@/types/clOnboarding';
 import {
-  AccentProvider, StepHeader, Field, PrimaryButton, RK, RK_FONT,
+  AccentProvider, ROLE_ACCENT, StepHeader, PrimaryButton, RK, RK_FONT,
 } from '@/components/auth/register-kit';
+import { GuidedField, GuidedSlot, type Guided } from '@/components/auth/guided/GuidedField';
 
 interface Props {
   data: CLOFormData;
   update: (patch: Partial<CLOFormData>) => void;
   onNext: () => void;
   onSkip: () => void;
+  guided?: Guided;
 }
 
 const SERVICES_OPTIONS = [
@@ -67,13 +69,54 @@ const SERVICES_OPTIONS = [
   { value: 'Stage Design & Decor',    label: 'Stage Design & Decor' },
 ];
 
-export default function Step3About({ data, update, onNext, onSkip }: Props) {
+export default function Step3About({ data, update, onNext, onSkip, guided }: Props) {
   function toggleService(v: string) {
     const next = data.services.includes(v)
       ? data.services.filter(s => s !== v)
       : [...data.services, v];
     update({ services: next });
   }
+
+  const inSheet = guided?.at === 'sheet';
+  const bioField = (
+    <GuidedField
+      guided={guided}
+      name="orgBio"
+      label="BIO"
+      multiline
+      value={data.bio}
+      onChangeText={v => update({ bio: v })}
+      placeholder="Tell people about your company — what you create, who you work with, what makes you distinct."
+      counter={`${data.bio.length} / 500`}
+      maxLength={500}
+    />
+  );
+  const specialties = (
+    <GuidedSlot guided={guided} name="services" label="Specialties" value={data.services.join(', ')}>
+      {!inSheet && (
+        <>
+          <Text style={[s.label, { marginTop: 8 }]}>SPECIALTIES</Text>
+          <Text style={s.fieldSub}>What kinds of performances or events does your company work with?</Text>
+        </>
+      )}
+      <SearchableMultiSelect
+        selected={data.services}
+        options={SERVICES_OPTIONS}
+        onToggle={toggleService}
+        placeholder="Select specialties"
+        searchPlaceholder="Search or add your own…"
+        emptyText="No specialties match."
+        allowCustom
+        {...(guided?.at === 'sheet' && {
+          rows: true,
+          accent: ROLE_ACCENT.creative_lead,
+          embedded: { active: guided.current === 'services', inputProps: guided.inputProps('services') },
+        })}
+      />
+    </GuidedSlot>
+  );
+
+  if (inSheet) return <View style={s.shrink}>{bioField}{specialties}</View>;
 
   return (
     <AccentProvider role="creative_lead">
@@ -90,28 +133,10 @@ export default function Step3About({ data, update, onNext, onSkip }: Props) {
         >
           <StepHeader title={'About your\ncompany'} sub="Help hirers and artists understand what you do." />
 
-          <Field
-            label="BIO"
-            multiline
-            value={data.bio}
-            onChangeText={v => update({ bio: v })}
-            placeholder="Tell people about your company — what you create, who you work with, what makes you distinct."
-            counter={`${data.bio.length} / 500`}
-            maxLength={500}
-          />
+          {bioField}
 
           {/* Services */}
-          <Text style={[s.label, { marginTop: 8 }]}>SPECIALTIES</Text>
-          <Text style={s.fieldSub}>What kinds of performances or events does your company work with?</Text>
-          <SearchableMultiSelect
-            selected={data.services}
-            options={SERVICES_OPTIONS}
-            onToggle={toggleService}
-            placeholder="Select specialties"
-            searchPlaceholder="Search or add your own…"
-            emptyText="No specialties match."
-            allowCustom
-          />
+          {specialties}
 
           <View style={{ height: 80 }} />
         </ScrollView>
@@ -128,6 +153,7 @@ export default function Step3About({ data, update, onNext, onSkip }: Props) {
 }
 
 const s = StyleSheet.create({
+  shrink:   { flexShrink: 1 },
   root:     { flex: 1 },
   scroll:   { flex: 1 },
   content:  { paddingHorizontal: 24, paddingTop: 12 },

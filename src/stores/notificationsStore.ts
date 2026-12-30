@@ -94,7 +94,11 @@ type NotificationsState = {
     // Internal state management
     isLoading: boolean;
     error: string | null;
+    reset: () => void; // When the signed-in account changes
 };
+
+// Counts resets, so a reply asked for before one is thrown away.
+let resetCount = 0;
 
 export const useNotificationsStore = create<NotificationsState>((set, get) => ({
     // Initial state
@@ -108,12 +112,27 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
     hasMore: true,
     isLoadingMore: false,
 
+    reset: () => {
+        resetCount += 1;
+        set({
+            notifications: [],
+            respondedConnections: {},
+            isLoading: false,
+            error: null,
+            page: 1,
+            hasMore: true,
+            isLoadingMore: false,
+        });
+    },
+
     // Fetch all notifications from the API (first page)
     fetchNotifications: async () => {
+        const askedAt = resetCount;
         set({ isLoading: true, error: null, page: 1 });
 
         try {
             const response = await getNotifications({ page: 1, limit: 20 });
+            if (askedAt !== resetCount) return;
 
             set({
                 notifications: response.data,
@@ -126,6 +145,7 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
         } catch (error: any) {
             const serverMsg = error.response?.data?.msg || error.response?.data?.message || (error.response?.data?.errors && error.response.data.errors[0]?.message);
             console.error('Failed to fetch notifications:', serverMsg || error.message);
+            if (askedAt !== resetCount) return;
             set({
                 error: serverMsg || error.message || 'Failed to fetch notifications',
                 isLoading: false
@@ -140,12 +160,14 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
         // Don't load if already loading or no more data
         if (isLoadingMore || !hasMore) return;
 
+        const askedAt = resetCount;
         set({ isLoadingMore: true, error: null });
 
         try {
             const nextPage = page + 1;
 
             const response = await getNotifications({ page: nextPage, limit: 20 });
+            if (askedAt !== resetCount) return;
 
             set(state => ({
                 notifications: [...state.notifications, ...response.data],
@@ -158,6 +180,7 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
         } catch (error: any) {
             const serverMsg = error.response?.data?.msg || error.response?.data?.message || (error.response?.data?.errors && error.response.data.errors[0]?.message);
             console.error('Failed to load more notifications:', serverMsg || error.message);
+            if (askedAt !== resetCount) return;
             set({
                 error: serverMsg || error.message || 'Failed to load more notifications',
                 isLoadingMore: false

@@ -6,8 +6,8 @@ import * as Sharing from 'expo-sharing';
 import * as Clipboard from 'expo-clipboard';
 import { Platform, Alert } from 'react-native';
 
-// Base URL for deep links (update this for production)
-const BASE_URL = 'https://netsaa.onrender.com';
+// The live site, which shared links open on
+const BASE_URL = 'https://netsa.app';
 
 export interface ShareContent {
     title: string;

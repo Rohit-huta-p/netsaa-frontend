@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Alert } from 'react-native';
 import { useAuthStore } from '@/stores/authStore';
+import { useBlock } from '@/hooks/useBlock';
 import connectionService from '@/services/connectionService';
 import type { ConnectionContext } from '@/types/connection';
 import { interpretConnectionError } from '@/utils/connectionErrors';
@@ -18,7 +19,15 @@ type UseConnectionStatusReturn = {
     removeConnection: () => Promise<void>;
     /** Withdraw a pending outgoing request. */
     withdrawRequest: () => Promise<void>;
-    /** Block user (keeps record, status=blocked). */
+    /** You block this person. */
+    isBlocked: boolean;
+    /** False for guests and on your own page. */
+    canBlock: boolean;
+    /** Asks first, then blocks. Works without a connection. */
+    block: (name: string) => Promise<void>;
+    /** Asks first, then unblocks. */
+    unblock: (name: string) => Promise<void>;
+    /** Blocks without asking, for a screen that has its own question. */
     blockUser: () => Promise<void>;
     showRequestSheet: boolean;
     setShowRequestSheet: (v: boolean) => void;
@@ -36,37 +45,7 @@ export const useConnectionStatus = (
     const [connectionId, setConnectionId] = useState<string | null>(null);
     const [showRequestSheet, setShowRequestSheet] = useState(false);
     const [showActionMenu, setShowActionMenu] = useState(false);
-
-    useEffect(() => {
-        if (isOwner || !profileId || !user) return;
-
-        const checkStatus = async () => {
-            try {
-                const connections = await connectionService.getConnections();
-                const existingConnection = connections.find(
-                    (c: any) => c.requesterId?._id === profileId || c.recipientId?._id === profileId
-                );
-                if (existingConnection) {
-                    setConnectionStatus('connected');
-                    setConnectionId(existingConnection._id);
-                    return;
-                }
-
-                const sentRequests = await connectionService.getSentConnectionRequests();
-                const pendingRequest = sentRequests.find(
-                    (r: any) => r.recipientId?._id === profileId || r.recipientId === profileId
-                );
-                if (pendingRequest) {
-                    setConnectionStatus('pending');
-                    setConnectionId(pendingRequest._id);
-                }
-            } catch (err) {
-                console.error('[useConnectionStatus] Failed to check status:', err);
-            }
-        };
-
-        checkStatus();
-    }, [profileId, isOwner, user]);
+    const { isBlocked, canBlock, busy: isBlockBusy, block, unblock, setBlocked } = useBlock(isOwner ? undefined : profileId);
 
     const handleConnect = useCallback(() => {
         if (!profileId) return;
@@ -79,7 +58,7 @@ export const useConnectionStatus = (
     }, [profileId, connectionStatus]);
 
     const refreshStatus = useCallback(async () => {
-        if (!profileId) return;
+        if (isOwner || !profileId || !user) return;
         try {
             const connections = await connectionService.getConnections();
             const existing = connections.find(
@@ -94,14 +73,22 @@ export const useConnectionStatus = (
             const pending = sent.find(
                 (r: any) => r.recipientId?._id === profileId || r.recipientId === profileId
             );
-            if (pending) {
-                setConnectionStatus('pending');
-                setConnectionId(pending._id);
-            }
+            setConnectionStatus(pending ? 'pending' : 'none');
+            setConnectionId(pending?._id ?? null);
         } catch (err) {
-            console.error('[useConnectionStatus] Refresh failed:', err);
+            console.error('[useConnectionStatus] Failed to check status:', err);
         }
-    }, [profileId]);
+    }, [profileId, isOwner, user]);
+
+    // A block ends the connection or request, and unblocking can bring a connection back.
+    useEffect(() => {
+        if (isBlocked) {
+            setConnectionStatus('none');
+            setConnectionId(null);
+        } else {
+            refreshStatus();
+        }
+    }, [isBlocked, refreshStatus]);
 
     const sendRequest = useCallback(async (message?: string, context?: ConnectionContext) => {
         if (!profileId || isConnectionLoading) return;
@@ -163,25 +150,10 @@ export const useConnectionStatus = (
         }
     }, [connectionId, isConnectionLoading]);
 
-    const blockUser = useCallback(async () => {
-        if (!connectionId || isConnectionLoading) return;
-        try {
-            setIsConnectionLoading(true);
-            await connectionService.blockConnection(connectionId);
-            setConnectionStatus('none');
-            setConnectionId(null);
-            setShowActionMenu(false);
-        } catch (err) {
-            console.error('[useConnectionStatus] Failed to block:', err);
-            throw err;
-        } finally {
-            setIsConnectionLoading(false);
-        }
-    }, [connectionId, isConnectionLoading]);
-
     return {
-        connectionStatus, isConnectionLoading, handleConnect, sendRequest,
-        removeConnection, withdrawRequest, blockUser,
+        connectionStatus, isConnectionLoading: isConnectionLoading || isBlockBusy, handleConnect, sendRequest,
+        removeConnection, withdrawRequest,
+        isBlocked, canBlock, block, unblock, blockUser: () => setBlocked(true),
         showRequestSheet, setShowRequestSheet,
         showActionMenu, setShowActionMenu,
     };

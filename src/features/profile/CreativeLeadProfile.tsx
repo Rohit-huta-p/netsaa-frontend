@@ -39,12 +39,12 @@ import {
     useWindowDimensions,
     StyleSheet,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useConfirm } from '@/components/ui/ConfirmProvider';
-import { ChevronLeft, MoreHorizontal, Check, Play, Settings, Eye, Plus, Pencil, ChevronRight, Image as LucideImage, Globe, Instagram, Youtube, Music2, UserPlus, Clock, Bell } from 'lucide-react-native';
+import { ChevronLeft, MoreHorizontal, Check, Play, Settings, Eye, Plus, Pencil, ChevronRight, Image as LucideImage, Globe, Instagram, Youtube, Music2, UserPlus, Clock, Bell, Ban, Share2 } from 'lucide-react-native';
 
 import { useUser } from '@/hooks/useUser';
 import { useOrganizer } from '@/hooks/useOrganizer';
@@ -169,7 +169,10 @@ export function CreativeLeadProfile({ userId, isOwner = false, viewerIsClientOrC
     // for a visitor viewing someone else's page.
     const { data: ownerGigsRaw } = useOrganizerGigs(isOwner ? userId : '');
     // Real connection backend (user-to-user, role-agnostic) — replaces the old local "follow" stub.
-    const { connectionStatus, sendRequest, withdrawRequest, removeConnection, isConnectionLoading } = useConnectionStatus(userId, isOwner);
+    const {
+        connectionStatus, sendRequest, withdrawRequest, removeConnection, isConnectionLoading,
+        isBlocked, canBlock, block, unblock,
+    } = useConnectionStatus(userId, isOwner);
     const { data: myConnectionsCount } = useMyConnectionsCount(isOwner);
     // Follow = one-way, instant subscription (notified when they post a gig/event).
     const { isFollowing, followerCount, toggle: toggleFollow, busy: followBusy } = useFollow(userId);
@@ -180,6 +183,8 @@ export function CreativeLeadProfile({ userId, isOwner = false, viewerIsClientOrC
     const [sheetOpen, setSheetOpen] = useState(false);
     const [previewAsVisitor, setPreviewAsVisitor] = useState(false);
     const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+    const [menuOpen, setMenuOpen] = useState(false);
+    const insets = useSafeAreaInsets();
 
     // The page body is rendered by renderBody(owner): the live page passes `isOwner`,
     // and the "View as visitor" phone preview passes `false`. "View as visitor" opens a
@@ -354,7 +359,8 @@ export function CreativeLeadProfile({ userId, isOwner = false, viewerIsClientOrC
                                 </Pressable>
                             </View>
                         ) : (
-                            <Pressable onPress={onShare} style={s.circle} hitSlop={10}>
+                            // Guests can only share, so they need no menu.
+                            <Pressable onPress={canBlock ? () => setMenuOpen((v) => !v) : onShare} style={s.circle} hitSlop={10} accessibilityRole="button" accessibilityLabel={canBlock ? 'More' : 'Share'}>
                                 <MoreHorizontal size={18} color={C.t1} />
                             </Pressable>
                         )}
@@ -422,6 +428,19 @@ export function CreativeLeadProfile({ userId, isOwner = false, viewerIsClientOrC
                         <Text style={s.editCoverText}>Edit cover</Text>
                     </Pressable>
                 )}
+                {/* ⋯ menu — out here because the cover clips what hangs below it */}
+                {!owner && menuOpen && (
+                    <View style={[s.menu, { top: insets.top + 50 }]}>
+                        <Pressable style={s.menuItem} onPress={() => { setMenuOpen(false); onShare(); }}>
+                            <Share2 size={15} color={C.t1} /><Text style={s.menuText}>Share</Text>
+                        </Pressable>
+                        {!isBlocked && (
+                            <Pressable style={[s.menuItem, s.menuNext]} onPress={() => { setMenuOpen(false); block(name); }}>
+                                <Ban size={15} color="#EF8A8A" /><Text style={[s.menuText, { color: '#EF8A8A' }]}>Block</Text>
+                            </Pressable>
+                        )}
+                    </View>
+                )}
                 </View>
 
                 <View style={s.sect}>
@@ -470,7 +489,11 @@ export function CreativeLeadProfile({ userId, isOwner = false, viewerIsClientOrC
                         ) : (
                             <>
                                 {/* Connect — a relationship (pending until they accept); long-press Message to manage */}
-                                {connected ? (
+                                {isBlocked ? (
+                                    <Pressable style={[s.btn, s.btnRow, s.btnGhost]} onPress={() => unblock(name)} disabled={isConnectionLoading}>
+                                        <Ban size={14} color={C.t3} /><Text style={s.btnGhostText}>Unblock</Text>
+                                    </Pressable>
+                                ) : connected ? (
                                     <Pressable style={[s.btn, s.btnRow, s.btnGhost]} onPress={openMessage} onLongPress={onManageConnection} disabled={msgBusy} accessibilityLabel="Message · long-press to manage">
                                         {msgBusy ? <ActivityIndicator size="small" color={C.t1} /> : <Text style={s.btnGhostText}>Message</Text>}
                                     </Pressable>
@@ -1131,6 +1154,10 @@ const s = StyleSheet.create({
     // Last child of masthead + high z, so it paints over both cover and identity.
     editCover: { position: 'absolute', right: 16, top: 118, zIndex: 10, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(10,10,12,0.72)', borderWidth: 1, borderColor: C.hair, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
     editCoverText: { fontFamily: F.semi, fontSize: 10.5, color: C.cream },
+    menu: { position: 'absolute', right: 16, zIndex: 20, elevation: 12, minWidth: 170, backgroundColor: C.card, borderWidth: 1, borderColor: C.hair, borderRadius: 14 },
+    menuItem: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 13, paddingHorizontal: 14 },
+    menuNext: { borderTopWidth: 1, borderTopColor: C.hair },
+    menuText: { fontFamily: F.semi, fontSize: 13, color: C.t1 },
     logoWrap: { width: 84, position: 'relative' },
     logoEdit: { position: 'absolute', right: -4, bottom: -4, width: 26, height: 26, borderRadius: 13, backgroundColor: C.orange, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: C.canvas },
 

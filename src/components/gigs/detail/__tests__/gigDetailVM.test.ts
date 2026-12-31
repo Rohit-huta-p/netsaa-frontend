@@ -88,3 +88,32 @@ describe('buildGigDetailVM', () => {
     jest.useRealTimers();
   });
 });
+
+describe('what a model gig tells the artist', () => {
+  const model = (modelDetails?: object, artistTypes = ['Model']) => buildGigDetailVM({ ...base, artistTypes, modelDetails }).shoot;
+
+  it('leads with the nudity level, what it means, and that the gig is 18+', () => {
+    const rows = model({ nudityLevel: 'Partial', shootType: 'Editorial', wardrobeNotes: ' Own shoes ', usageRights: ['Print', 'Social'], releaseRequired: true });
+    expect(rows[0]).toEqual({ k: 'Nudity', v: 'Partial · 18+ only', sub: 'Exposed skin beyond swimwear but covering primary areas.' });
+    expect(rows.slice(1)).toEqual([
+      { k: 'Shoot type', v: 'Editorial' },
+      { k: 'Wardrobe', v: 'Own shoes' },
+      { k: 'Usage rights', v: 'Print, Social' },
+      { k: 'Model release', v: 'Required' },
+    ]);
+  });
+
+  it('does not call a gig with no nudity 18+', () => {
+    expect(model({ nudityLevel: 'None' })[0].v).toBe('None');
+  });
+
+  it('says so when the level was never given, instead of hiding the row', () => {
+    expect(model()).toEqual([{ k: 'Nudity', v: 'Not stated', sub: 'Ask in Discussion before you apply.' }]);
+  });
+
+  it('stays empty for other gigs, unless one carries a level that makes it 18+', () => {
+    expect(model({}, ['Dancer'])).toEqual([]);
+    expect(model({ nudityLevel: 'None' }, ['Dancer'])).toEqual([]);
+    expect(model({ nudityLevel: 'Nude' }, ['Dancer'])[0].v).toBe('Nude · 18+ only');
+  });
+});

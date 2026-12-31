@@ -59,7 +59,7 @@ export default function ModelBlock({ value, onChange }: ModelBlockProps) {
         />
       </InputGroup>
 
-      <InputGroup label="Nudity level *" subtitle="Required. Select None if not applicable.">
+      <InputGroup label="Nudity level *" subtitle="Required. Select None if not applicable. Anything else is 18+ only.">
         <View style={{ gap: 8 }}>
           {NUDITY_LEVELS.map((lvl) => {
             const active = value.nudityLevel === lvl;

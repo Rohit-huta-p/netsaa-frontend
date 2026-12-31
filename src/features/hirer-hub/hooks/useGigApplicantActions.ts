@@ -10,11 +10,11 @@
 // list into `openProfileModal` (the hub uses its active stage list, the See-all
 // screen uses its paginated stage list).
 
-import { useCallback, useEffect, useState } from 'react';
-import { Share } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, Share } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useUpdateApplicationStatus } from '@/hooks/useGigApplications';
-import type { ContactTarget } from '@/features/team/ContactActionSheet';
+import conversationService from '@/services/conversationService';
 
 export type ProfileModalState = { applications: any[]; index: number } | null;
 
@@ -28,7 +28,6 @@ export function useGigApplicantActions(gigId: string, gig: any, data: any) {
     // The just-viewed applicant — its list card pulses twice after close.
     const [pulseId, setPulseId] = useState<string | null>(null);
     const [hireTarget, setHireTarget] = useState<any | null>(null);
-    const [contactTarget, setContactTarget] = useState<ContactTarget | null>(null);
     const [removeTarget, setRemoveTarget] = useState<any | null>(null);
 
     useEffect(() => {
@@ -62,19 +61,22 @@ export function useGigApplicantActions(gigId: string, gig: any, data: any) {
         updateStatusMutation.mutate({ applicationId, status: 'shortlisted' });
     }, [updateStatusMutation]);
 
-    // Message an applicant — reuse the team ContactActionSheet (the only DM
-    // entry point today). artistId may be populated (object) or a raw id.
-    const handleMessageApplicant = useCallback((applicationId: string) => {
+    // Open the in-app chat with an applicant. The ref stops a double tap from
+    // creating two chats. artistId may be populated (object) or a raw id.
+    const openingChat = useRef(false);
+    const handleMessageApplicant = useCallback(async (applicationId: string) => {
         const app = findApplication(applicationId);
-        if (!app) return;
-        const artistId = typeof app.artistId === 'object' ? app.artistId?._id : app.artistId;
-        setContactTarget({
-            artistId: artistId ?? '',
-            displayName: app.artistSnapshot?.displayName ?? 'Artist',
-            phoneNumber: app.artistSnapshot?.phoneNumber,
-            gigTitle: gig?.title,
-        });
-    }, [findApplication, gig?.title]);
+        if (!app || openingChat.current) return;
+        openingChat.current = true;
+        try {
+            const chat = await conversationService.createConversation(app.artistId?._id ?? app.artistId);
+            router.push(`/(app)/inbox?c=${chat._id}` as any);
+        } catch {
+            Alert.alert('Could not open the chat', 'Check your connection and try again.');
+        } finally {
+            openingChat.current = false;
+        }
+    }, [findApplication, router]);
 
     // Open the profile modal over a FROZEN list, positioned on `id`.
     const openProfileModal = useCallback((list: any[], applicationId: string) => {
@@ -115,9 +117,9 @@ export function useGigApplicantActions(gigId: string, gig: any, data: any) {
 
     return {
         // state
-        profileModal, pulseId, hireTarget, contactTarget, removeTarget,
+        profileModal, pulseId, hireTarget, removeTarget,
         // setters / closers (for the modals component)
-        setHireTarget, setContactTarget, setRemoveTarget, closeProfileModal,
+        setHireTarget, setRemoveTarget, closeProfileModal,
         // handlers
         findApplication, openProfileModal, openFullProfile,
         handleQuickHire, handleQuickReject, handleUndoPass, handleQuickShortlist,

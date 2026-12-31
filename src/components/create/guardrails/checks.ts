@@ -1,5 +1,7 @@
 // netsa-mobile/src/components/create/guardrails/checks.ts
 
+import { isAdultOnly } from '@/constants/nudityLevels';
+
 export type Severity = 'hard' | 'soft' | 'trust';
 
 export interface GuardrailIssue {
@@ -33,7 +35,7 @@ export interface CheckableFormState {
   };
   title?: string;
   description?: string;
-  schedule?: { startDate?: string | Date };
+  schedule?: { startDate?: string | Date; endDate?: string | Date };
   applicationDeadline?: string;
   location?: { venueName?: string; address?: string; city?: string };
   modelDetails?: { nudityLevel?: string; shootType?: string };
@@ -92,8 +94,7 @@ export function runHardChecks(state: CheckableFormState): GuardrailIssue[] {
 
   // 2. Unpaid nudity
   if (
-    state.modelDetails?.nudityLevel &&
-    state.modelDetails.nudityLevel !== 'None' &&
+    isAdultOnly(state.modelDetails?.nudityLevel) &&
     state.compensation?.structure === 'tbd'
   ) {
     issues.push({
@@ -165,8 +166,7 @@ export function runHardChecks(state: CheckableFormState): GuardrailIssue[] {
   if (
     parseNum(state.ageRange?.min) !== undefined &&
     (parseNum(state.ageRange?.min) as number) < 18 &&
-    state.modelDetails?.nudityLevel &&
-    state.modelDetails.nudityLevel !== 'None'
+    isAdultOnly(state.modelDetails?.nudityLevel)
   ) {
     issues.push({
       id: 'UNDERAGE_ADULT',
@@ -183,6 +183,16 @@ export function runHardChecks(state: CheckableFormState): GuardrailIssue[] {
       severity: 'hard',
       message: 'Start date must be today or later.',
       field: 'schedule.startDate',
+    });
+  }
+
+  // 4b. Ends before it starts
+  if (state.schedule?.startDate && state.schedule.endDate && new Date(state.schedule.endDate) < new Date(state.schedule.startDate)) {
+    issues.push({
+      id: 'END_BEFORE_START',
+      severity: 'hard',
+      message: 'The end date is before the start date.',
+      field: 'schedule.endDate',
     });
   }
 

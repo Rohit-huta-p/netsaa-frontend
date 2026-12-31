@@ -48,3 +48,38 @@ describe('Page2Commitment', () => {
     expect(queryByTextNoLang(/Language preference/i)).toBeNull();
   });
 });
+
+describe('moving the start date', () => {
+  /** Picks each start date in turn and returns the dates the form ends up with. */
+  const moveStart = (dates: Pick<Page2Value, 'startDate' | 'endDate'>, ...picks: string[]) => {
+    let value: Page2Value = { ...baseValue, ...dates };
+    const ui = render(<Page2Commitment artistTypes={[]} value={value} onChange={(v) => { value = v; }} />);
+    for (const pick of picks) {
+      ui.UNSAFE_getAllByType('DatePickerInput' as any)[0].props.onChange(new Date(`${pick}T12:00:00.000Z`));
+      ui.rerender(<Page2Commitment artistTypes={[]} value={value} onChange={(v) => { value = v; }} />);
+    }
+    return [value.startDate, value.endDate];
+  };
+
+  it('keeps a one-day gig one day, moved later or earlier', () => {
+    const oneDay = { startDate: '2027-01-10', endDate: '2027-01-10' }; // how a saved one-day gig loads
+    expect(moveStart(oneDay, '2027-01-11')).toEqual(['2027-01-11', '2027-01-11']);
+    expect(moveStart(oneDay, '2027-01-08')).toEqual(['2027-01-08', '2027-01-08']);
+  });
+
+  it('keeps the length of a longer gig', () => {
+    expect(moveStart({ startDate: '2027-01-10', endDate: '2027-01-12' }, '2027-01-30')).toEqual(['2027-01-30', '2027-02-01']);
+  });
+
+  it('keeps the length when a date is typed in parts (day first, then month)', () => {
+    expect(moveStart({ startDate: '2027-01-10', endDate: '2027-01-12' }, '2027-01-05', '2027-02-05')).toEqual(['2027-02-05', '2027-02-07']);
+  });
+
+  it('leaves an empty end date empty', () => {
+    expect(moveStart({ startDate: '2027-01-10', endDate: '' }, '2027-01-11')).toEqual(['2027-01-11', '']);
+  });
+
+  it('repairs a gig saved with its end before its start', () => {
+    expect(moveStart({ startDate: '2027-01-12', endDate: '2027-01-10' }, '2027-01-13')).toEqual(['2027-01-13', '2027-01-13']);
+  });
+});

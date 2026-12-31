@@ -44,4 +44,14 @@ describe('DetailsTab', () => {
     // Compensation · Perks · Terms = 5); About stays tick-less.
     expect(getAllByTestId('section-tick')).toHaveLength(5);
   });
+
+  it('shows a model gig its nudity level, and leaves the section out of other gigs', () => {
+    const shoot = { ...gig, artistTypes: ['Model'], modelDetails: { nudityLevel: 'Implied', shootType: 'Fashion' } };
+    const { getByText } = render(<DetailsTab vm={buildGigDetailVM(shoot)} />);
+    expect(getByText('The shoot')).toBeTruthy();
+    expect(getByText('Implied · 18+ only')).toBeTruthy();
+
+    const { queryByText } = render(<DetailsTab vm={buildGigDetailVM(gig)} />);
+    expect(queryByText('The shoot')).toBeNull();
+  });
 });

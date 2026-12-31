@@ -122,6 +122,12 @@ describe('buildBackendPayload', () => {
     expect((payload.musicDetails as any)?.genres).toEqual(['Bollywood']);
   });
 
+  it('drops model answers once Model is no longer picked, so an old nudity level cannot stick', () => {
+    const state: any = makeBaseState(); // a Dancer gig
+    state.p3.model = { nudityLevel: 'Nude', shootType: 'Art' };
+    expect(buildBackendPayload(state).modelDetails).toEqual({});
+  });
+
   it('transforms Model state into modelDetails payload', () => {
     const state = makeBaseState();
     state.p1.artistTypes = ['Model'];

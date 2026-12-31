@@ -7,7 +7,7 @@
 
 import React from 'react';
 import { View, TextInput, Text } from 'react-native';
-import { Typography, getLineHeight } from '@/constants/Typography';
+import { Typography } from '@/constants/Typography';
 
 const T = Typography;
 
@@ -46,7 +46,11 @@ export function StyledTextInput({
       <AnyTextInput
         type={type}
         className={`w-full bg-zinc-900/50  border ${error ? 'border-red-500' : 'border-white/10'} rounded-xl py-3 ${Icon ? 'pl-10' : 'pl-4'} pr-4 text-white placeholder-zinc-500 outline-none`}
-        style={{ outlineStyle: 'none', fontSize: 14, lineHeight: getLineHeight('body') } as any}
+        // No explicit lineHeight: on a single-line TextInput an absolute
+        // lineHeight (was 22px, sized for 16px body — not this 14px input) makes
+        // iOS clip descenders (g/y/p cut at the bottom). Natural font metrics +
+        // the py-3 padding size the field correctly.
+        style={{ outlineStyle: 'none', fontSize: 14 } as any}
         placeholder={placeholder}
         placeholderTextColor="rgba(255, 255, 255, 0.3)"
         value={value}

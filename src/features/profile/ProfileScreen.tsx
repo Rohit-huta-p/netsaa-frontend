@@ -68,7 +68,8 @@ export const ProfileScreen: React.FC<Props> = ({ userId, isOwner, gigContext, hi
     const { data: fetchedUser, isLoading, error } = useUser(isOwner ? undefined : userId);
     const {
         connectionStatus, isConnectionLoading, handleConnect, sendRequest,
-        removeConnection, withdrawRequest, blockUser,
+        removeConnection, withdrawRequest,
+        isBlocked, canBlock, block, unblock, blockUser,
         showRequestSheet, setShowRequestSheet,
         showActionMenu, setShowActionMenu,
     } = useConnectionStatus(isOwner ? undefined : userId, isOwner);
@@ -86,7 +87,7 @@ export const ProfileScreen: React.FC<Props> = ({ userId, isOwner, gigContext, hi
     // module-level SCREEN_W/SCREEN_H snapshot is stale/0 there and mis-sizes the
     // paged items, pinning the video top-left).
     const { width: winW, height: winH } = useWindowDimensions();
-    const [confirmAction, setConfirmAction] = useState<null | 'remove' | 'withdraw' | 'block' | 'block_report'>(null);
+    const [confirmAction, setConfirmAction] = useState<null | Exclude<ActionKey, 'block'>>(null);
 
     // Opens (or creates) the conversation with this person. Same flow PerformerProfile
     // uses. Only reachable once connected, where it replaces the Connect pill.
@@ -414,7 +415,19 @@ export const ProfileScreen: React.FC<Props> = ({ userId, isOwner, gigContext, hi
                         <>
                             {/* One primary pill. Once connected it becomes Message — the only
                                 thing left to do here — while keeping each state's own colour:
-                                green connected, grey pending, pink→orange not-yet-connected. */}
+                                green connected, grey pending, pink→orange not-yet-connected.
+                                While you block them, all it does is undo that. */}
+                            {isBlocked ? (
+                            <Pressable
+                                onPress={() => unblock(displayName)}
+                                disabled={isConnectionLoading}
+                                style={({ pressed }) => [s.ctaPillOutline, pressed && { opacity: 0.7 }]}
+                                accessibilityRole="button"
+                            >
+                                <Ban size={14} color="#D6D1DE" />
+                                <Text style={s.ctaPillText}>Unblock</Text>
+                            </Pressable>
+                            ) : (
                             <Pressable
                                 onPress={connectionStatus === 'connected'
                                     ? openMessage
@@ -435,14 +448,15 @@ export const ProfileScreen: React.FC<Props> = ({ userId, isOwner, gigContext, hi
                                     <Text style={s.ctaPillSolidText}>{connectionStatus === 'connected' ? 'Message' : connectionStatus === 'pending' ? 'Pending' : 'Connect'}</Text>
                                 </LinearGradient>
                             </Pressable>
+                            )}
                             {/* Manage-connection menu used to live behind the connected pill;
                                 that slot is now Message, so it moves here. */}
-                            {connectionStatus !== 'none' && (
+                            {canBlock && !isBlocked && (
                                 <Pressable
-                                    onPress={handleConnect}
+                                    onPress={() => setShowActionMenu(true)}
                                     style={({ pressed }) => [s.ctaPillIcon, pressed && { opacity: 0.7 }]}
                                     accessibilityRole="button"
-                                    accessibilityLabel="Manage connection"
+                                    accessibilityLabel="More"
                                 >
                                     <MoreHorizontal size={15} color="#9A94A6" />
                                 </Pressable>
@@ -724,7 +738,7 @@ export const ProfileScreen: React.FC<Props> = ({ userId, isOwner, gigContext, hi
                 />
             )}
 
-            {/* ═══ CONNECTION ACTION MENU (Connected / Pending) ═══ */}
+            {/* ═══ CONNECTION ACTION MENU ═══ */}
             {!isOwner && showActionMenu && (
                 <ConnectionActionMenu
                     status={connectionStatus}
@@ -732,7 +746,8 @@ export const ProfileScreen: React.FC<Props> = ({ userId, isOwner, gigContext, hi
                     onClose={() => setShowActionMenu(false)}
                     onAction={(action) => {
                         setShowActionMenu(false);
-                        setConfirmAction(action);
+                        if (action === 'block') block(displayName);
+                        else setConfirmAction(action);
                     }}
                 />
             )}
@@ -748,7 +763,7 @@ export const ProfileScreen: React.FC<Props> = ({ userId, isOwner, gigContext, hi
                         try {
                             if (confirmAction === 'remove') await removeConnection();
                             else if (confirmAction === 'withdraw') await withdrawRequest();
-                            else if (confirmAction === 'block' || confirmAction === 'block_report') await blockUser();
+                            else if (confirmAction === 'block_report') await blockUser();
                             setConfirmAction(null);
                             if (confirmAction === 'block_report') {
                                 Alert.alert('Reported', `${displayName} has been blocked and reported to our team.`);
@@ -936,14 +951,16 @@ function ConnectionActionMenu({ status, recipientName, onClose, onAction }: {
     onClose: () => void;
     onAction: (a: ActionKey) => void;
 }) {
-    const items: { key: ActionKey; label: string; icon: any; danger?: boolean }[] =
-        status === 'pending'
-            ? [{ key: 'withdraw', label: 'Withdraw Request', icon: UserMinus, danger: true }]
-            : [
-                { key: 'remove', label: 'Remove Connection', icon: UserMinus },
-                { key: 'block', label: 'Block', icon: Ban, danger: true },
-                { key: 'block_report', label: 'Block & Report', icon: Flag, danger: true },
-            ];
+    const block = { key: 'block' as const, label: 'Block', icon: Ban, danger: true };
+    const items: { key: ActionKey; label: string; icon: any; danger?: boolean }[] = {
+        none: [block],
+        pending: [{ key: 'withdraw' as const, label: 'Withdraw Request', icon: UserMinus, danger: true }, block],
+        connected: [
+            { key: 'remove' as const, label: 'Remove Connection', icon: UserMinus },
+            block,
+            { key: 'block_report' as const, label: 'Block & Report', icon: Flag, danger: true },
+        ],
+    }[status];
 
     return (
         <Modal visible transparent animationType="fade" onRequestClose={onClose}>
@@ -956,7 +973,7 @@ function ConnectionActionMenu({ status, recipientName, onClose, onAction }: {
                 }}>
                     <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }}>
                         <Text style={{ fontFamily: 'Outfit-Bold', fontSize: 10, color: '#6B6878', textTransform: 'uppercase', letterSpacing: 2 }}>
-                            {status === 'pending' ? 'Request Actions' : 'Connection Actions'}
+                            {{ none: 'Actions', pending: 'Request Actions', connected: 'Connection Actions' }[status]}
                         </Text>
                         <Text style={{ fontFamily: 'Outfit-Medium', fontSize: 13, color: '#F0ECE6', marginTop: 2 }} numberOfLines={1}>{recipientName}</Text>
                     </View>
@@ -989,7 +1006,7 @@ function ConnectionActionMenu({ status, recipientName, onClose, onAction }: {
 //  CONFIRM ACTION MODAL
 // ══════════════════════════════════════
 function ConfirmActionModal({ action, recipientName, isLoading, onCancel, onConfirm }: {
-    action: ActionKey; recipientName: string; isLoading: boolean;
+    action: Exclude<ActionKey, 'block'>; recipientName: string; isLoading: boolean;
     onCancel: () => void; onConfirm: () => void;
 }) {
     const config = {
@@ -1005,16 +1022,10 @@ function ConfirmActionModal({ action, recipientName, isLoading, onCancel, onConf
             desc: `Your pending request to ${recipientName} will be cancelled. ${recipientName} won't be notified.`,
             confirmLabel: 'Withdraw', destructive: true,
         },
-        block: {
-            icon: Ban, iconColor: '#EF4444',
-            title: `Block ${recipientName}?`,
-            desc: `${recipientName} won't be able to see your profile or contact you. You won't see their content.`,
-            confirmLabel: 'Block', destructive: true,
-        },
         block_report: {
             icon: AlertTriangle, iconColor: '#EF4444',
             title: `Block & Report ${recipientName}?`,
-            desc: `We'll block this user and review their account for policy violations. This action can't be undone.`,
+            desc: `We'll block this user and review their account for policy violations.`,
             confirmLabel: 'Block & Report', destructive: true,
         },
     }[action];

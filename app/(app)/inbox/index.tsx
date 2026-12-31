@@ -68,7 +68,8 @@ export default function InboxScreen() {
                             </View>
                             <View style={{ flex: 1, minHeight: 0, backgroundColor: '#121216' }}>
                                 {activeId ? (
-                                    <ChatWindow conversationId={activeId} onClose={closeChat} hideClose />
+                                    // The chat remembers who it is with, so each one gets its own.
+                                    <ChatWindow key={activeId} conversationId={activeId} onClose={closeChat} hideClose />
                                 ) : (
                                     <EmptyChat />
                                 )}
@@ -79,7 +80,7 @@ export default function InboxScreen() {
             ) : activeId ? (
                 // ── Mobile: full-screen chat ──
                 <SafeAreaView edges={['top']} style={{ flex: 1, minHeight: 0, backgroundColor: '#121216' }}>
-                    <ChatWindow conversationId={activeId} onClose={closeChat} />
+                    <ChatWindow key={activeId} conversationId={activeId} onClose={closeChat} />
                 </SafeAreaView>
             ) : (
                 // ── Mobile: full-screen launcher (self-manages its top spacing) ──

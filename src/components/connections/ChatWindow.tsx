@@ -14,21 +14,26 @@ import {
     Text,
     Image,
     TouchableOpacity,
+    Pressable,
     TextInput,
     KeyboardAvoidingView,
     Platform,
     FlatList,
     ActivityIndicator,
     AppState,
+    StyleSheet,
 } from "react-native";
 import {
     X,
     Send,
     AlertCircle,
     ChevronLeft,
+    MoreHorizontal,
+    Ban,
 } from "lucide-react-native";
 import { useRouter } from 'expo-router';
 import { useAuthStore } from "@/stores/authStore";
+import { useBlock } from "@/hooks/useBlock";
 
 import messageService from "@/services/messageService";
 import { socketService } from "@/services/socketService";
@@ -126,6 +131,8 @@ export const ChatWindow = ({ conversationId, recipient: initialRecipient, onClos
     const [remoteIsTyping, setRemoteIsTyping] = useState(false);
     const [isOnline, setIsOnline] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [menuOpen, setMenuOpen] = useState(false);
+    const { isBlocked, canBlock, busy: blockBusy, block, unblock } = useBlock(recipient?._id);
 
     const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
     const remoteTypingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -478,7 +485,7 @@ export const ChatWindow = ({ conversationId, recipient: initialRecipient, onClos
 
     return (
         <View style={{ flex: 1, minHeight: 0 }} className="bg-[#121216] border-l border-white/[0.08]">
-            {/* Chat Header — back · avatar · name · presence (Mark-booked pill + context chip removed). */}
+            {/* Chat Header — back · avatar · name · presence · more (Mark-booked pill + context chip removed). */}
             <View style={{ flexShrink: 0, backgroundColor: 'rgba(255,255,255,0.02)' }} className="border-b border-white/[0.08]">
                 <View className="px-4 py-3 flex-row items-center">
                     <View className="flex-row items-center" style={{ flex: 1, minWidth: 0 }}>
@@ -521,6 +528,18 @@ export const ChatWindow = ({ conversationId, recipient: initialRecipient, onClos
                                 ) : null}
                             </View>
                         </TouchableOpacity>
+                        {canBlock && !isBlocked ? (
+                            <TouchableOpacity
+                                onPress={() => setMenuOpen(true)}
+                                disabled={blockBusy}
+                                accessibilityRole="button"
+                                accessibilityLabel="More"
+                                hitSlop={8}
+                                style={{ width: 30, height: 30, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center', marginLeft: 10 }}
+                            >
+                                <MoreHorizontal size={18} color="#D4D4D8" />
+                            </TouchableOpacity>
+                        ) : null}
                     </View>
                 </View>
             </View>
@@ -661,8 +680,20 @@ export const ChatWindow = ({ conversationId, recipient: initialRecipient, onClos
                 </View>
             ) : null}
 
-            {/* Input Area */}
-            {Platform.OS === 'web' ? (
+            {/* Input Area — nobody can write while you block them, so offer the way back instead. */}
+            {isBlocked ? (
+                <View style={{ flexShrink: 0, backgroundColor: '#121216' }} className="p-4 border-t border-white/[0.08] flex-row items-center justify-center gap-3">
+                    <Text style={{ flexShrink: 1, fontFamily: 'Outfit-Regular', color: '#8B8B99', fontSize: 13 }} numberOfLines={2}>You blocked {displayName}.</Text>
+                    <TouchableOpacity
+                        onPress={() => unblock(displayName)}
+                        disabled={blockBusy}
+                        accessibilityRole="button"
+                        style={{ paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' }}
+                    >
+                        <Text style={{ fontFamily: 'Outfit-SemiBold', color: '#D4D4D8', fontSize: 13 }}>Unblock</Text>
+                    </TouchableOpacity>
+                </View>
+            ) : Platform.OS === 'web' ? (
                 <View style={{ flexShrink: 0, backgroundColor: '#121216' }} className="p-4 border-t border-white/[0.08] flex-row items-center gap-3">
                     <TextInput
                         nativeID="chatMsgInput"
@@ -716,6 +747,22 @@ export const ChatWindow = ({ conversationId, recipient: initialRecipient, onClos
                     </View>
                 </KeyboardAvoidingView>
             )}
+
+            {/* ⋯ menu — last, so it covers the chat; a tap outside closes it. */}
+            {menuOpen ? (
+                <Pressable style={StyleSheet.absoluteFill} onPress={() => setMenuOpen(false)}>
+                    <View style={{ position: 'absolute', top: 54, right: 16, minWidth: 150, backgroundColor: '#1C1C23', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', borderRadius: 14 }}>
+                        <TouchableOpacity
+                            onPress={() => { setMenuOpen(false); block(displayName); }}
+                            accessibilityRole="button"
+                            style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 13, paddingHorizontal: 14 }}
+                        >
+                            <Ban size={15} color="#EF8A8A" />
+                            <Text style={{ fontFamily: 'Outfit-SemiBold', color: '#EF8A8A', fontSize: 13 }}>Block</Text>
+                        </TouchableOpacity>
+                    </View>
+                </Pressable>
+            ) : null}
         </View>
     );
 };

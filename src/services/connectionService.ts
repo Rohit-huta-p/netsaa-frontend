@@ -48,14 +48,6 @@ const connectionService = {
     },
 
     /**
-     * Block a connection
-     */
-    blockConnection: async (connectionId: string) => {
-        const { data } = await API.patch(`/${connectionId}/block`);
-        return data;
-    },
-
-    /**
      * Remove an accepted connection
      */
     removeConnection: async (connectionId: string) => {
@@ -97,15 +89,23 @@ const connectionService = {
     },
 
     /**
+     * Whether you block this person. Says nothing about whether they block you.
+     */
+    hasBlocked: async (userId: string): Promise<boolean> => {
+        const { data } = await API.get(`/block/${userId}`);
+        return data.data.blocked;
+    },
+
+    /**
      * Block a user directly (works even if no connection exists).
      */
-    blockUserDirect: async (userId: string, reason?: string, note?: string) => {
-        const { data } = await API.post(`/block/${userId}`, { reason, note });
+    blockUserDirect: async (userId: string) => {
+        const { data } = await API.post(`/block/${userId}`);
         return data;
     },
 
     /**
-     * Remove a standalone block.
+     * Take back your own block.
      */
     unblockUser: async (userId: string) => {
         const { data } = await API.delete(`/block/${userId}`);

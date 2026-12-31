@@ -142,7 +142,8 @@ export function SpotlightProfile({ userId, isOwner }: {
 
     const { data, isLoading, error } = useUser(userId);
     const {
-        connectionStatus, sendRequest, withdrawRequest, removeConnection, blockUser, isConnectionLoading,
+        connectionStatus, sendRequest, withdrawRequest, removeConnection, isConnectionLoading,
+        isBlocked, canBlock, block, unblock,
     } = useConnectionStatus(userId, isOwner);
     const { data: mutualData } = useMutualConnections(isOwner ? undefined : userId);
     const { data: myConnectionsCount } = useMyConnectionsCount(isOwner);
@@ -279,12 +280,7 @@ export function SpotlightProfile({ userId, isOwner }: {
             removeConnection().catch(() => {});
         }
     };
-    const onBlock = async () => {
-        setMenuOpen(false);
-        if (await confirm({ title: `Block ${name}?`, body: "They won't be able to connect with or message you.", confirmLabel: 'Block', destructive: true })) {
-            blockUser().catch(() => {});
-        }
-    };
+    const onBlock = () => { setMenuOpen(false); block(name); };
     const onReport = () => { setMenuOpen(false); router.push('/(app)/support' as any); };
 
     const onShare = async () => {
@@ -470,32 +466,48 @@ export function SpotlightProfile({ userId, isOwner }: {
                                 <Pressable onPress={() => openSheet('header')} style={[st.abtn, st.abtnGhost]}>
                                     <Pencil size={14} color={C.t3} /><Text style={[st.abtnTx, { color: C.t3 }]}>Edit profile</Text>
                                 </Pressable>
-                            ) : connected ? (
+                            ) : (
                                 <View style={{ alignItems: 'center', position: 'relative', zIndex: 50 }}>
                                     <View style={st.actRow}>
-                                        <Pressable onPress={openMessage} disabled={msgBusy} style={[st.abtn, st.abtnConnect]}>
-                                            {msgBusy ? <ActivityIndicator size="small" color={C.t3} /> : <><MessageCircle size={15} color={C.t3} /><Text style={[st.abtnTx, { color: C.t3 }]}>Message</Text></>}
-                                        </Pressable>
-                                        <Pressable onPress={() => { haptic(); setMenuOpen((v) => !v); }} style={st.moreBtn}><MoreHorizontal size={18} color={C.t4} /></Pressable>
+                                        {isBlocked ? (
+                                            <Pressable onPress={() => unblock(name)} disabled={isConnectionLoading} style={[st.abtn, st.abtnGhost]}>
+                                                <Ban size={14} color={C.t4} /><Text style={[st.abtnTx, { color: C.t4 }]}>Unblock</Text>
+                                            </Pressable>
+                                        ) : connected ? (
+                                            <Pressable onPress={openMessage} disabled={msgBusy} style={[st.abtn, st.abtnConnect]}>
+                                                {msgBusy ? <ActivityIndicator size="small" color={C.t3} /> : <><MessageCircle size={15} color={C.t3} /><Text style={[st.abtnTx, { color: C.t3 }]}>Message</Text></>}
+                                            </Pressable>
+                                        ) : pending ? (
+                                            <Pressable onPress={onConnect} disabled={connBusy} style={[st.abtn, st.abtnGhost]}>
+                                                {connBusy ? <ActivityIndicator size="small" color={C.t4} /> : <><Clock size={14} color={C.t4} /><Text style={[st.abtnTx, { color: C.t4 }]}>Pending</Text></>}
+                                            </Pressable>
+                                        ) : (
+                                            <Pressable onPress={onConnect} disabled={connBusy} style={[st.abtn, st.abtnConnect]}>
+                                                {connBusy ? <ActivityIndicator size="small" color={C.t3} /> : <><UserPlus size={15} color={C.t3} /><Text style={[st.abtnTx, { color: C.t3 }]}>Connect</Text></>}
+                                            </Pressable>
+                                        )}
+                                        {canBlock && (
+                                            <Pressable onPress={() => { haptic(); setMenuOpen((v) => !v); }} style={st.moreBtn} accessibilityRole="button" accessibilityLabel="More"><MoreHorizontal size={18} color={C.t4} /></Pressable>
+                                        )}
                                     </View>
                                     {menuOpen && (
                                         <View style={st.menu}>
-                                            <Pressable onPress={onRemove} style={st.menuItem}><UserMinus size={15} color={C.t3} /><Text style={st.menuTx}>Remove connection</Text></Pressable>
-                                            <View style={st.menuDiv} />
-                                            <Pressable onPress={onBlock} style={st.menuItem}><Ban size={15} color="#EF8A8A" /><Text style={[st.menuTx, { color: '#EF8A8A' }]}>Block</Text></Pressable>
-                                            <View style={st.menuDiv} />
+                                            {connected && (
+                                                <>
+                                                    <Pressable onPress={onRemove} style={st.menuItem}><UserMinus size={15} color={C.t3} /><Text style={st.menuTx}>Remove connection</Text></Pressable>
+                                                    <View style={st.menuDiv} />
+                                                </>
+                                            )}
+                                            {!isBlocked && (
+                                                <>
+                                                    <Pressable onPress={onBlock} style={st.menuItem}><Ban size={15} color="#EF8A8A" /><Text style={[st.menuTx, { color: '#EF8A8A' }]}>Block</Text></Pressable>
+                                                    <View style={st.menuDiv} />
+                                                </>
+                                            )}
                                             <Pressable onPress={onReport} style={st.menuItem}><Flag size={15} color={C.t4} /><Text style={st.menuTx}>Report</Text></Pressable>
                                         </View>
                                     )}
                                 </View>
-                            ) : pending ? (
-                                <Pressable onPress={onConnect} disabled={connBusy} style={[st.abtn, st.abtnGhost]}>
-                                    {connBusy ? <ActivityIndicator size="small" color={C.t4} /> : <><Clock size={14} color={C.t4} /><Text style={[st.abtnTx, { color: C.t4 }]}>Pending</Text></>}
-                                </Pressable>
-                            ) : (
-                                <Pressable onPress={onConnect} disabled={connBusy} style={[st.abtn, st.abtnConnect]}>
-                                    {connBusy ? <ActivityIndicator size="small" color={C.t3} /> : <><UserPlus size={15} color={C.t3} /><Text style={[st.abtnTx, { color: C.t3 }]}>Connect</Text></>}
-                                </Pressable>
                             )}
                         </View>
                     </View>

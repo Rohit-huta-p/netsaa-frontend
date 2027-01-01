@@ -29,9 +29,9 @@ import { GigDetails } from '@/components/gigs/GigDetails';
 function fieldToPage(field?: string): number {
   if (!field) return 1;
   if (/^(title|artistTypes|eventFunction|headcount)/.test(field)) return 1; // The gig
-  if (/^(schedule|location)/.test(field)) return 2; // When & where
+  if (/^(schedule|location|applicationDeadline)/.test(field)) return 2; // When & where (deadline input lives here)
   if (/^compensation/.test(field)) return 4; // Compensation
-  if (/^(description|applicationDeadline|termsAndConditions|perks|responsibilities)/.test(field)) {
+  if (/^(description|termsAndConditions|perks|responsibilities)/.test(field)) {
     return 5; // Describe & terms
   }
   return 3; // Who fits (modelDetails, ageRange, heightRequirements, …)

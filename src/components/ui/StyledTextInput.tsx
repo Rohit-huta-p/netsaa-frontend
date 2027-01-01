@@ -45,7 +45,7 @@ export function StyledTextInput({
       )}
       <AnyTextInput
         type={type}
-        className={`w-full bg-zinc-900/50  border ${error ? 'border-red-500' : 'border-white/10'} rounded-xl py-3 ${Icon ? 'pl-10' : 'pl-4'} pr-4 text-white placeholder-zinc-500 outline-none`}
+        className={`w-full bg-[#212129]  border ${error ? 'border-red-500' : 'border-white/[0.08]'} rounded-xl py-3 ${Icon ? 'pl-10' : 'pl-4'} pr-4 text-white placeholder-zinc-500 outline-none`}
         // No explicit lineHeight: on a single-line TextInput an absolute
         // lineHeight (was 22px, sized for 16px body — not this 14px input) makes
         // iOS clip descenders (g/y/p cut at the bottom). Natural font metrics +

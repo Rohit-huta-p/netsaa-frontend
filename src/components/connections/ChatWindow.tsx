@@ -8,7 +8,7 @@
 // Two elements were removed per the inbox redesign: the header "Mark booked" pill and the
 // requirement context chip (and their now-orphaned handlers/state). A requirement-linked
 // thread is still marked by the opening system pill + the purple "payment coming soon" footer.
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
     View,
     Text,
@@ -41,6 +41,8 @@ import { Message } from "@/types/chat";
 import { generateId } from "@/utils/idGenerator";
 
 import conversationService, { PopulatedConversation } from "@/services/conversationService";
+import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/constants/queryKeys";
 
 
 export interface UserBasic {
@@ -90,6 +92,8 @@ interface SocketMessagePayload {
     clientMessageId?: string;
     attachments?: { type: string; url: string; size?: number }[];
     system?: boolean;
+    /** Server includes this on the emitted message; the sender's own echo carries [senderId]. */
+    seenBy?: string[];
 }
 
 // ── System pill — centered, muted, no sender bubble ──
@@ -121,6 +125,20 @@ const SystemPill = ({ text }: { text: string }) => (
 export const ChatWindow = ({ conversationId, recipient: initialRecipient, onClose, hideClose }: ChatWindowProps) => {
     const currentUserId = useAuthStore.getState().user?._id || "me";
     const router = useRouter();
+    const queryClient = useQueryClient();
+
+    // Mark this thread read on the server, then refresh the inbox list + unread badge so
+    // they clear immediately (persistence across reload comes from the server `seenBy`).
+    // Both keys are invalidated to match the global `conversation:updated` listener.
+    const markSeenAndRefresh = useCallback(() => {
+        if (!conversationId) return;
+        messageService.markAsSeen(conversationId)
+            .then(() => {
+                queryClient.invalidateQueries({ queryKey: ['conversations'] });
+                queryClient.invalidateQueries({ queryKey: queryKeys.artist.conversations() });
+            })
+            .catch(err => console.error("Failed to mark as seen", err));
+    }, [conversationId, queryClient]);
 
     // State
     const [recipient, setRecipient] = useState<UserBasic | undefined>(initialRecipient);
@@ -196,7 +214,10 @@ export const ChatWindow = ({ conversationId, recipient: initialRecipient, onClos
 
                 const newMessage: Message = {
                     ...payload,
-                    seenBy: [],
+                    // Keep the server's seenBy (the sender's own echo carries [senderId]); the
+                    // later `message:seen` then appends the reader so "Seen" (seenBy.length > 1)
+                    // lights up live without needing a reload.
+                    seenBy: payload.seenBy ?? [],
                     optimistic: false,
                     failed: false,
                 };
@@ -213,6 +234,13 @@ export const ChatWindow = ({ conversationId, recipient: initialRecipient, onClos
 
                 return [...prev, newMessage];
             });
+
+            // A message that arrived from the other side while this chat is open should be
+            // marked seen right away — so the sender gets "Seen" and this thread doesn't
+            // linger as unread on the inbox list.
+            if (payload.senderId && payload.senderId !== currentUserId) {
+                markSeenAndRefresh();
+            }
         };
 
         const handleTypingStart = (payload: { conversationId: string; senderId: string }) => {
@@ -253,6 +281,10 @@ export const ChatWindow = ({ conversationId, recipient: initialRecipient, onClos
             if (conversationId && socket) {
                 socket.emit("conversation:join", { conversationId });
                 loadData();
+                // Reconnect also fires when the app returns to the foreground (how the user
+                // tests on device), so re-mark read here too — anything that arrived while
+                // backgrounded should clear and the sender should get "Seen".
+                markSeenAndRefresh();
                 setRemoteIsTyping(false);
                 if (remoteTypingTimeoutRef.current) clearTimeout(remoteTypingTimeoutRef.current);
             }
@@ -268,7 +300,7 @@ export const ChatWindow = ({ conversationId, recipient: initialRecipient, onClos
             socket.on("user:offline", handleUserOffline);
             socket.on("connect", handleReconnect);
 
-            messageService.markAsSeen(conversationId).catch(err => console.error("Failed to mark as seen", err));
+            markSeenAndRefresh();
         }
 
         const subscription = AppState.addEventListener("change", nextAppState => {

@@ -34,6 +34,7 @@ import {
   Alert,
   useWindowDimensions,
 } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import dayjs from 'dayjs';
 import { useCreateGig, useUpdateGig, useGig } from '@/hooks/useGigs';
@@ -496,11 +497,12 @@ const GigFormV2 = React.forwardRef<GigFormHandle, GigFormV2Props>(
           onExit={() => setLeaveVisible(true)}
         />
 
-        <ScrollView
+        <KeyboardAwareScrollView
           ref={scrollRef}
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
+          bottomOffset={20}
         >
           <Animated.View
             style={{
@@ -567,7 +569,7 @@ const GigFormV2 = React.forwardRef<GigFormHandle, GigFormV2Props>(
               />
             )}
           </Animated.View>
-        </ScrollView>
+        </KeyboardAwareScrollView>
 
         {/* Footer — Back (steps 2–5, left) + content-hug "Next act" (right).
             Step 1 has no Back (exit is the header Dashboard); step 6 renders

@@ -9,6 +9,14 @@ jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock
 // Gesture.Pan render as no-op passthroughs in tests.
 require('react-native-gesture-handler/jestSetup');
 
+// Keyboard Controller — native module. KeyboardProvider is mounted at the app
+// root and KeyboardAwareScrollView wraps GigFormV2 + ComposerShellV4; use the
+// library's bundled Jest mock so they render as no-op passthroughs (a plain
+// ScrollView) without the native runtime.
+jest.mock('react-native-keyboard-controller', () =>
+  require('react-native-keyboard-controller/jest')
+);
+
 // Mock AsyncStorage for tests
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock')

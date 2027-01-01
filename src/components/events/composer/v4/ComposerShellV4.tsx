@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, Animated, Easing } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Animated, Easing } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useComposerStoreV4, type V4Step } from './useComposerStoreV4';
 import { useComposerVideoPoll } from './useComposerVideoPoll';
 import { FooterBar } from './ui';
@@ -55,7 +56,7 @@ export default function ComposerShellV4({ onPublish, onClose, publishing }: {
   }, [step, progress]);
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, backgroundColor: C.bg }}>
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
       {/* Progress + underline-tab header (gig create-flow pattern). Free jump to
           any step; no per-step validation; Back lives in the footer. The
           Dashboard button asks the parent to leave (opens the leave sheet). */}
@@ -69,7 +70,7 @@ export default function ComposerShellV4({ onPublish, onClose, publishing }: {
         onExit={onClose}
       />
 
-      <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={st.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <KeyboardAwareScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={st.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} bottomOffset={20}>
         <Text style={st.lead}>{STEP_TITLE[step]}</Text>
         {step === 1 ? <Step1Event /> : null}
         {step === 2 ? <Step2WhereWhen /> : null}
@@ -78,7 +79,7 @@ export default function ComposerShellV4({ onPublish, onClose, publishing }: {
         {step === 5 ? <Step5Describe /> : null}
         {step === 6 ? <StepFeaturing /> : null}
         {step === 7 ? <Step6Publish /> : null}
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       <FooterBar
         left={step > 1 ? { label: 'Back', onPress: back, icon: 'back' } : undefined}
@@ -91,7 +92,7 @@ export default function ComposerShellV4({ onPublish, onClose, publishing }: {
               onPress: onPublish, icon: 'check', disabled: publishing,
             }}
       />
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

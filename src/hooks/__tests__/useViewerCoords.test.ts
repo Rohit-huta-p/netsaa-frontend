@@ -145,7 +145,7 @@ describe('useViewerCoords — explicit request()', () => {
             expect(result.current.status).toBe('undetermined')
         );
 
-        let returned = 'not-yet';
+        let returned: unknown = 'not-yet';
         await act(async () => {
             returned = await result.current.request();
         });

@@ -40,7 +40,8 @@ interface Props {
 }
 
 export default function EditFocusGlow({ visible, radius = EDIT_GLOW.radius }: Props) {
-  const opacity = useSharedValue(EDIT_GLOW.minOpacity);
+  // EDIT_GLOW is `as const`, so widen to number: the value animates minOpacity ↔ maxOpacity and resets to 0.
+  const opacity = useSharedValue<number>(EDIT_GLOW.minOpacity);
 
   useEffect(() => {
     if (visible) {

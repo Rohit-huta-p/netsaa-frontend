@@ -50,6 +50,7 @@ export const RoleCard = ({
 
     const gradientColors = (role === 'artist'
         ? [THEME_COLORS.artist.secondary.colors[0], THEME_COLORS.artist.secondary.colors[1]]
+        // @ts-expect-error TSC-BASELINE: latent bug — organizer.primary.colors has only 2 stops, so [2] is undefined (the gradient's 2nd stop). Types-only PR: behavior kept.
         : [THEME_COLORS.organizer.primary.colors[0], THEME_COLORS.organizer.primary.colors[2]]) as readonly [string, string, ...string[]];
 
     return (

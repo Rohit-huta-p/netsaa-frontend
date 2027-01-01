@@ -436,6 +436,7 @@ export default function Navbar() {
         const renderGroup = (label: string, items: SearchResultItem[]) => (
             items.length === 0 ? null : (
                 <View key={label}>
+                    {/* @ts-expect-error TSC-BASELINE: latent bug — DropdownSectionLabel was deleted in 22849bd1 but is still rendered here; throws a ReferenceError once typeahead returns results (needs SEARCH_SERVICE_ENABLED). */}
                     <DropdownSectionLabel label={label} count={items.length} />
                     {items.map((item, i) => (
                         <SearchResultRow

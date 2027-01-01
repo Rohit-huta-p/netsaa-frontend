@@ -173,6 +173,7 @@ export const EventEditModal: React.FC<Props> = ({ visible, onClose, event, onSav
 
         const tick: IEventTicketType = {
             name: newTicket.name,
+            // @ts-expect-error TSC-BASELINE: stale ticket shape — IEventTicketType has `basePrice`, not `price`/`capacity`; this modal still writes the old fields.
             price: Number(newTicket.price),
             capacity: Number(newTicket.capacity),
             currency: 'INR',
@@ -250,6 +251,7 @@ export const EventEditModal: React.FC<Props> = ({ visible, onClose, event, onSav
         // Pricing Mode
         if (pricingMode === 'Ticket Types') {
             payload.ticketTypes = ticketTypes;
+            // @ts-expect-error TSC-BASELINE: stale ticket shape — IEventTicketType has `basePrice`, not `price`.
             payload.ticketPrice = ticketTypes.length > 0 ? Math.min(...ticketTypes.map(t => Number(t.price))) : 0;
         } else {
             payload.ticketTypes = [];
@@ -446,6 +448,7 @@ export const EventEditModal: React.FC<Props> = ({ visible, onClose, event, onSav
                                                         <View key={idx} className="bg-zinc-900 border border-zinc-800 p-3 rounded-xl flex-row justify-between items-center">
                                                             <View>
                                                                 <Text className="text-white font-medium">{t.name}</Text>
+                                                                {/* @ts-expect-error TSC-BASELINE: stale ticket shape — IEventTicketType has no `price`/`capacity` (it has `basePrice`). */}
                                                                 <Text className="text-zinc-400 text-xs">₹{t.price} • {t.capacity} cap</Text>
                                                             </View>
                                                             <TouchableOpacity onPress={() => setTicketTypes(ticketTypes.filter((_, i) => i !== idx))}>

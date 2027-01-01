@@ -151,7 +151,7 @@ export default function PageCompensation({
       <View style={styles.amountGroup}>
         <View style={styles.amountHeader}>
           <Text style={styles.amountLabel}>
-            Amount <Text style={styles.req}>*</Text>
+            Amount {structure !== 'tbd' && <Text style={styles.req}>*</Text>}
           </Text>
           <TouchableOpacity
             style={styles.negBtn}
@@ -231,7 +231,7 @@ export default function PageCompensation({
             {n} × ₹{amt.toLocaleString('en-IN')} = ₹{total.toLocaleString('en-IN')}
           </Text>
           <Text style={styles.totalSub}>
-            On payout, Razorpay Route splits instantly — 88% artist, 12% platform fee. NETSA never holds the money.
+            On payout, Cashfree splits instantly — 88% artist, 12% platform fee. NETSA never holds the money.
           </Text>
         </View>
       )}
